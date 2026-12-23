@@ -1,16 +1,47 @@
 # Arena Brawl
 
-Darmowa, oryginalna gra w stylu Brawl Stars (offline, tryb Showdown: Ty + 6 botów).
-Bez żadnych assetów ani znaków towarowych Supercell – tylko kształty rysowane kodem.
+Darmowa gra zręcznościowa offline: Ty kontra 6 botów, wygrywa ostatni na arenie.
+Świat i postacie są złożone ze stosów kolorowego papieru, z motywami w stylu ludowej wycinanki.
 
-## Jak zbudować APK na GitHubie
-1. Utwórz nowe repozytorium na GitHubie i wrzuć do niego całą zawartość tego folderu (razem z `.github/`).
-2. Wejdź w zakładkę **Actions** → workflow **Build Android APK** (odpala się sam po pushu, albo kliknij *Run workflow*).
-3. Po zakończeniu otwórz przebieg i pobierz artefakt **ArenaBrawl-debug-apk** (zip z `app-debug.apk`).
-4. Skopiuj APK na telefon, zezwól na instalację z nieznanych źródeł i zainstaluj.
+## APK z GitHuba
+1. Wrzuć pliki do repozytorium, razem z ukrytym folderem `.github/`.
+2. Zakładka **Actions** → **Build Android APK**. Uruchamia się po każdym pushu albo przyciskiem *Run workflow*.
+3. Pobierz artefakt **ArenaBrawl-debug-apk** i zainstaluj `app-debug.apk` na telefonie (Android 7 lub nowszy).
+
+## Gra w przeglądarce
+Otwórz `app/src/main/assets/index.html`. To cała gra w jednym pliku, działa bez internetu.
 
 ## Sterowanie
-- lewa połowa ekranu – joystick ruchu
-- prawa połowa – przeciągnij i puść = strzał w tym kierunku; szybkie stuknięcie = auto-celowanie
-- żółty przycisk SUPER – pierścień pocisków (ładuje się zadawanym obrażeniem)
-- krzaki ukrywają postacie, kostki mocy zwiększają HP i obrażenia, fioletowa strefa się zawęża
+| | Dotyk | Komputer |
+| --- | --- | --- |
+| Ruch | lewa połowa ekranu | WASD lub strzałki |
+| Strzał | prawa połowa: przeciągnij i puść, stuknięcie = auto-celowanie | mysz |
+| Super | okrągły przycisk | spacja lub prawy przycisk myszy |
+| Dźwięk | przycisk w rogu | M |
+
+## Co gdzie jest
+| Plik w `web/src` | Zawartość |
+| --- | --- |
+| `game.js` | zasady i liczby: HP, obrażenia, boty, strefa. Nic tu nie rysuje |
+| `heroes.js` | siedem postaci i ich animacja |
+| `world.js` | podłoga, ściany, krzaki, otoczenie, kisiel |
+| `paper.js` | kolory (`C`), wycinanie kształtów, materiał papieru |
+| `fx.js` | pociski, konfetti, gwiazdki mocy, linia celowania |
+| `view.js` | kamera, światło, menu 3D |
+| `hud.js`, `style.css`, `index.html` | napisy, paski, ekrany |
+| `audio.js` | dźwięki i muzyka z syntezatora |
+
+Po zmianie w `web/src`:
+
+    cd web
+    npm ci
+    npm test        # 200 meczów bez grafiki
+    npm run build   # składa app/src/main/assets/index.html
+
+GitHub Actions robi te kroki sam.
+
+## Licencje
+Modele, wzory, dźwięki i muzyka powstają w kodzie gry. Z zewnątrz pochodzą tylko:
+- three.js, licencja MIT
+- kroje pisma Dela Gothic One i Grandstander, licencja SIL OFL 1.1
+- esbuild, licencja MIT, używany tylko przy budowaniu

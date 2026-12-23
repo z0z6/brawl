@@ -1,0 +1,16 @@
+{
+  "name": "arena-brawl-web",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/logic.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/grandstander": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
