@@ -1,13 +1,14 @@
-name: Build Android APK
+name: Build game
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,3 +64,82 @@ jobs:
         with:
           name: ArenaBrawl-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArenaBrawl-web
+          path: app/src/main/assets/index.html
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, script: 'dist:linux', file: 'ArenaBrawl-*.AppImage', name: ArenaBrawl-linux }
+          - { os: windows-latest, script: 'dist:win', file: 'ArenaBrawl-*-portable.exe', name: ArenaBrawl-windows }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the game page
+        working-directory: web
+        run: npm ci && npm run build
+
+      - name: Test network code and build the app
+        working-directory: desktop
+        run: npm ci && npm test && npm run ${{ matrix.script }}
+
+      - name: Start the built app once
+        working-directory: desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          mkdir -p smoke
+          export ARENA_SMOKE="$PWD/smoke"
+          [ "$RUNNER_OS" = Windows ] && export ARENA_SMOKE="$(cygpath -w "$PWD/smoke")"
+          FLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader"
+          if [ "$RUNNER_OS" = Windows ]; then ./dist/ArenaBrawl-*-portable.exe $FLAGS; else xvfb-run -a ./dist/ArenaBrawl-*.AppImage $FLAGS; fi || true
+          cat smoke/start.json
+          grep -q '"ok":true' smoke/start.json
+          [ "$RUNNER_OS" != Windows ] || ls -d dist/ArenaBrawl-dane
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-${{ matrix.os }}
+          path: desktop/smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: desktop/dist/${{ matrix.file }}
+          compression-level: 0
+
+  # tag v3.1.0 tworzy wydanie ze wszystkimi plikami
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ android, desktop ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ArenaBrawl-*
+          path: files
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"; mkdir out
+          mv files/ArenaBrawl-debug-apk/app-debug.apk "out/ArenaBrawl-$V.apk"
+          mv files/ArenaBrawl-web/index.html "out/ArenaBrawl-$V-web.html"
+          mv files/ArenaBrawl-linux/*.AppImage files/ArenaBrawl-windows/*.exe out/
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Arena Brawl $V" --generate-notes

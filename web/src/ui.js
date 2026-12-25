@@ -262,11 +262,11 @@ export class UI {
       tab: ['tab', 'Drugie okno', 'Otwórz grę w drugim oknie przeglądarki, ustaw je obok tego i dołącz. Do wypróbowania bez telefonów.'],
     };
     if (!s) {
-      if (!n.kinds.length) return h('div.sheet.mid', h('h4', 'Grajcie obok siebie w aplikacji na Androida'), h('p', 'Przeglądarka nie potrafi łączyć telefonów bez serwera. Aplikacja robi to przez Wi-Fi, Wi-Fi Direct albo Bluetooth.'));
+      if (!n.kinds.length) return h('div.sheet.mid', h('h4', 'Grajcie obok siebie w aplikacji'), h('p', 'Przeglądarka nie potrafi łączyć telefonów bez serwera. Aplikacja na Androida robi to przez Wi-Fi, Wi-Fi Direct i Bluetooth, a wersja na komputer przez Wi-Fi.'));
       const kind = n.kinds.includes(this.sel.kind) ? this.sel.kind : n.kinds[0];
       return h('div.scroll', h('p.lead', 'Jedna osoba zakłada grę, reszta dołącza. Internet nie jest potrzebny.'), h('div.kinds', n.kinds.map(k => h('button.card.kind' + (k === kind ? '.on' : ''), { style: { '--r': '#2b59f5' }, 'aria-pressed': k === kind, onclick: () => { this.sel.kind = k; this.tap(); this.draw(); } }, ic(KIND[k][0], 34), h('b', KIND[k][1]), h('small', KIND[k][2])))),
         h('div.row', h('button.btn', { onclick: () => { this.tap(); this.act.host(kind); } }, 'Załóż grę'), h('button.btn.alt', { onclick: () => { this.tap(); this.act.scan(kind); } }, 'Dołącz')),
-        n.kinds.includes('tab') ? h('p.foot', 'Na telefonach gra łączy się przez Wi-Fi, Wi-Fi Direct i Bluetooth. Do tego potrzebna jest aplikacja na Androida.') : null);
+        n.kinds.includes('tab') ? h('p.foot', 'Żeby grać z telefonami i innymi komputerami, użyj aplikacji na Androida, Windows albo Linuksa.') : null);
     }
     if (!s.isHost && !s.joined) {
       const manual = s.kind === 'wifi' || s.kind === 'direct', inp = h('input', { type: 'text', inputmode: 'decimal', placeholder: '192.168.1.5', 'aria-label': 'Adres gospodarza', value: this.sel.addr || '', autocomplete: 'off' });
