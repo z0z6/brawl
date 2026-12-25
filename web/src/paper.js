@@ -186,10 +186,10 @@ const BEND = /* glsl */`
   }`;
 
 const SWAY = /* glsl */`
-  uniform float uTime; uniform vec4 uWho[7];
+  uniform float uTime; uniform vec4 uWho[12];
   vec3 sway(vec3 w, float k){
     w.x += sin(uTime*1.6 + w.x*.02 + w.z*.03)*2.4*k;
-    for(int i=0;i<7;i++){
+    for(int i=0;i<12;i++){
       vec2 d = w.xz-uWho[i].xy; float q = length(d);
       float f = uWho[i].z*smoothstep(75.,10.,q)*k;
       w.xz += d/max(q,1.)*f*26.; w.y -= f*10.;
@@ -220,7 +220,7 @@ export function paperMaterial(kind = 'static', uniforms = {}) {
         gl_Position = projectionMatrix*mvPosition;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vG; varying vec3 vWp; uniform sampler2D uGrain;
-        ${kind === 'hero' ? 'uniform float uFlash; uniform float uGhost;' : ''}${kind === 'bush' ? 'uniform vec3 uPeek;' : ''}`)
+        ${kind === 'hero' ? 'uniform float uFlash; uniform float uGhost; uniform vec4 uTint;' : ''}${kind === 'bush' ? 'uniform vec3 uPeek;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${kind === 'bush' ? `{
           float q = distance(vWp.xz, uPeek.xy);
@@ -230,7 +230,7 @@ export function paperMaterial(kind = 'static', uniforms = {}) {
         ${kind === 'hero' ? 'if(uGhost>.0 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<uGhost) discard;' : ''}
         float gr = texture2D(uGrain, (vG.xz+vec2(vG.y*.7,vG.y))*${kind === 'hero' ? '.022' : '.0105'}).r;
         diffuseColor.rgb *= .78 + .3*gr;`)
-      .replace('#include <opaque_fragment>', `${kind === 'hero' ? 'outgoingLight = mix(outgoingLight, vec3(1.), uFlash);' : ''}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${kind === 'hero' ? 'outgoingLight = mix(outgoingLight, uTint.rgb, uTint.a); outgoingLight = mix(outgoingLight, vec3(1.), uFlash);' : ''}\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'paper-' + kind;
   return m;

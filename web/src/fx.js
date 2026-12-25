@@ -1,9 +1,11 @@
 // Pociski, konfetti, gwiazdki mocy, fale i linia celowania.
 import * as THREE from 'three';
-import { BULLET_RANGE } from './game.js';
-import { C, TAU, star, scallop, blob, Stack, paperMaterial } from './paper.js';
-import { HEROES } from './heroes.js';
+import { MAXB } from './game.js';
+import { HERO, shotDef } from './data.js';
+import { C, TAU, star, scallop, blob, petal, Stack, paperMaterial } from './paper.js';
+import { SHOTS, crateStack } from './props.js';
 
+const AIM = 1000; // tyle strzałek ma najdłuższa linia celowania
 const o = new THREE.Object3D(), col = new THREE.Color();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -14,12 +16,8 @@ export class Fx {
     this.scene = scene;
     const mat = this.mat = paperMaterial('static');
 
-    this.shots = HEROES.map(h => {
-      const st = new Stack(); h.shot(st);
-      const m = new THREE.InstancedMesh(st.geometry(), mat, 90);
-      m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m);
-      return m;
-    });
+    // siatka pocisku powstaje dopiero, gdy ktoś pierwszy raz strzeli z takiej broni
+    this.shots = {};
 
     // smugi: papierowe serpentyny za pociskiem
     const tg = new THREE.BufferGeometry();
@@ -42,13 +40,27 @@ export class Fx {
     this.stars.count = 0; this.stars.castShadow = true; this.stars.frustumCulled = false; scene.add(this.stars);
     this.born = new Map();
 
+    this.crates = new THREE.InstancedMesh(crateStack().geometry(), mat, 12);
+    this.crates.count = 0; this.crates.castShadow = true; this.crates.frustumCulled = false; scene.add(this.crates);
+
+    // tarcze: papierowa korona krążąca wokół postaci
+    const sh = new Stack();
+    for (let i = 0; i < 8; i++) sh.sheet(petal(38, 60, 11, i / 8 * TAU, 0, 0, 0.8), 0, 3, i % 2 ? C.sky : C.cobalt);
+    this.shields = new THREE.InstancedMesh(sh.geometry(), mat, MAXB);
+    this.shields.count = 0; this.shields.castShadow = true; this.shields.frustumCulled = false; scene.add(this.shields);
+
+    // iskry: zygzak z papieru między dwoma punktami
+    const zg = new Stack(), zz = []; for (let i = 0; i <= 8; i++) zz.push([i / 8, (i % 2 ? 1 : -1) * (i % 8 ? 7 : 0) - 2]); for (let i = 8; i >= 0; i--) zz.push([i / 8, (i % 2 ? 1 : -1) * (i % 8 ? 7 : 0) + 2]);
+    zg.sheet(zz, 0, 3, '#ffffff', { low: 1, flat: true });
+    this.zaps = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(zg.geometry(), flat(0.95, { color: C.lemon, depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m; });
+
     const w = new Stack(); w.sheet(scallop(1, 22, 0.09), 0, 0.02, '#ffffff', { holes: [scallop(0.8, 22, 0.09)], low: 1 });
     this.waves = [0, 1, 2, 3].map(() => {
       const m = new THREE.Mesh(w.geometry(), flat(0.9, { depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m;
     });
 
     const a = new Stack();
-    for (let x = 34; x < BULLET_RANGE; x += 30) a.sheet([[x, -7], [x + 18, 0], [x, 7], [x + 6, 0]], 0, 0.5, '#ffffff', { low: 1 });
+    for (let x = 34; x < AIM; x += 30) a.sheet([[x, -7], [x + 18, 0], [x, 7], [x + 6, 0]], 0, 0.5, '#ffffff', { low: 1 });
     this.aim = new THREE.Group();
     this.aimGeo = a.geometry();
     this.lanes = [-1, 0, 1].map(i => {
@@ -84,19 +96,56 @@ export class Fx {
     w.t = 0; w.size = size; w.position.set(x, 6, z); w.material.color.set(color); w.visible = true;
   }
 
-  sync(game, kinds, dt, t) {
-    for (const m of this.shots) m.count = 0;
+  zap(x, z, x2, z2) {
+    const m = this.zaps.find(q => q.t >= 1) || this.zaps[0], d = Math.hypot(x2 - x, z2 - z);
+    m.t = 0; m.visible = true; m.position.set(x, 40, z); m.rotation.y = -Math.atan2(z2 - z, x2 - x); m.scale.set(d, 1, 1);
+  }
+
+  shotMesh(kind) {
+    if (this.shots[kind]) return this.shots[kind];
+    const st = new Stack(); (SHOTS[kind] || SHOTS.confetti)(st);
+    const m = new THREE.InstancedMesh(st.geometry(), this.mat, 90);
+    m.count = 0; m.castShadow = true; m.frustumCulled = false; this.scene.add(m);
+    return (this.shots[kind] = m);
+  }
+
+  sync(game, dt, t, seen) {
+    for (const k in this.shots) this.shots[k].count = 0;
     let n = 0;
     for (const b of game.bullets) {
-      const kind = kinds[b.owner.id], m = this.shots[kind], a = Math.atan2(b.vy, b.vx), s = b.big ? 1.45 : 1.1;
+      const d = shotDef(b.key), m = this.shotMesh(d.shot), a = Math.atan2(b.vy, b.vx);
+      const s = (d.big ? 1.45 : 1.1) * (d.grow ? 0.7 + 1.1 * b.t / b.max : 1) * (d.shot === 'tornado' ? 1.15 : 1);
       if (m.count >= 90 || n >= 220) continue;
-      o.position.set(b.x, 24, b.y); o.rotation.set(t * 14 + b.id, -a, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrix();
+      // lob leci łukiem, mina leży i mruga, reszta sunie na wysokości lufy
+      const q = Math.min(1, b.t / b.max), lift = d.lob ? 24 + Math.sin(q * Math.PI) * 150 : d.mine ? 12 : 24;
+      if (d.mine && b.owner.team !== game.player.team && b.t > 1 && Math.sin(t * 7 + b.id) > 0.75) continue;
+      const roll = d.mine ? 0 : d.shot === 'scissors' || d.shot === 'star4' || d.shot === 'button' || d.shot === 'stamp' ? 0 : ['confetti', 'spike', 'cork', 'ball', 'spark', 'splat'].includes(d.shot) ? t * 14 + b.id : 0;
+      const yaw = d.shot === 'scissors' || d.shot === 'star4' || d.shot === 'button' || d.shot === 'tornado' || d.shot === 'stamp' ? t * 15 + b.id : 0;
+      o.position.set(b.x, lift, b.y); o.rotation.set(roll, -a + yaw, d.shot === 'roller' ? -t * 9 : 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrix();
       m.setMatrixAt(m.count++, o.matrix);
-      o.rotation.set(0, -a, 0); o.position.y = 23; o.updateMatrix();
-      this.trails.setMatrixAt(n, o.matrix); this.trails.setColorAt(n++, col.set(b.owner.isPlayer ? C.lemon : HEROES[kind].color));
+      if (d.mine && b.t > 0.5) continue;
+      o.rotation.set(0, -a, 0); o.position.y = lift - 1; o.scale.set(d.v > 1400 ? 2 : d.v < 600 ? 0.7 : 1.1, 1, d.rad > 12 ? 1.6 : 1.1); o.updateMatrix();
+      this.trails.setMatrixAt(n, o.matrix); this.trails.setColorAt(n++, col.set(b.owner.isPlayer ? C.lemon : HERO[b.owner.hero].color));
     }
-    for (const m of this.shots) m.instanceMatrix.needsUpdate = true;
+    for (const k in this.shots) this.shots[k].instanceMatrix.needsUpdate = true;
     this.trails.count = n; this.trails.instanceMatrix.needsUpdate = true; this.trails.instanceColor.needsUpdate = true;
+
+    this.crates.count = Math.min(12, game.crates.length);
+    for (let i = 0; i < this.crates.count; i++) {
+      const c = game.crates[i], w = Math.sin(t * 2.4 + c.id);
+      o.position.set(c.x, 2 + Math.max(0, w) * 5, c.y); o.rotation.set(0, 0.4 + c.id + Math.sin(t * 1.3 + c.id) * 0.25, w * 0.05); o.scale.setScalar(1.05); o.updateMatrix();
+      this.crates.setMatrixAt(i, o.matrix);
+    }
+    this.crates.instanceMatrix.needsUpdate = true;
+
+    let k = 0;
+    for (const b of game.brawlers) {
+      if (!b.alive || !(b.shield > 0) || !seen(b)) continue;
+      o.position.set(b.x, 30, b.y); o.rotation.set(0, t * 2.2 + b.id, 0); o.scale.setScalar(b.scale * (0.8 + 0.25 * Math.min(1, b.shield / 1200))); o.updateMatrix();
+      this.shields.setMatrixAt(k++, o.matrix);
+    }
+    this.shields.count = k; this.shields.instanceMatrix.needsUpdate = true;
+    for (const m of this.zaps) if (m.t < 1) { m.t += dt * 6; m.material.opacity = 1 - m.t; m.visible = m.t < 1; }
 
     for (let i = 0; i < this.max; i++) {
       const b = this.bits[i];
@@ -130,16 +179,19 @@ export class Fx {
   setAim(game, angle) {
     this.aim.visible = angle !== null;
     if (angle === null) return;
-    const p = game.player;
+    const p = game.player, w = p.def, over = w.lob || w.mine;
+    const range = Math.min(AIM - 10, w.r * (over ? 1 : 1 + (p.mods.zasieg || 0) / 100)), half = w.two || w.wave ? 0 : (w.p - 1) / 2 * w.sp;
     this.aim.position.set(p.x, 9, p.y);
-    const count = this.aimGeo.attributes.position.count, step = count / Math.ceil((BULLET_RANGE - 34) / 30);
-    for (const m of this.lanes) {
-      const a = angle + m.off; let d = 26;
-      for (; d < BULLET_RANGE; d += 10) { const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (game.walls.some(w => x >= w.l && x < w.r && y >= w.t && y < w.b)) break; }
+    const count = this.aimGeo.attributes.position.count, step = count / Math.ceil((AIM - 34) / 30);
+    this.lanes.forEach((m, i) => {
+      m.visible = i === 1 || half > 0;
+      if (!m.visible) return;
+      const a = angle + (i - 1) * half; let d = 26;
+      for (; d < range; d += 10) { const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (!over && game.walls.some(w => x >= w.l && x < w.r && y >= w.t && y < w.b)) break; }
       m.rotation.y = -a;
-      m.ranged = Math.max(0, Math.floor((d - 40) / 30) + 1);
+      const n = Math.max(0, Math.floor((d - 40) / 30) + 1);
       if (!m.own) { m.geometry = this.aimGeo.clone(); m.own = true; }
-      m.geometry.setDrawRange(0, Math.min(count, m.ranged * step));
-    }
+      m.geometry.setDrawRange(0, Math.min(count, n * step));
+    });
   }
 }

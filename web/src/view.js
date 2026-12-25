@@ -1,13 +1,16 @@
 // Scena, światło, kamera. Zamienia stan gry (game.js) na obraz.
 import * as THREE from 'three';
-import { WORLD, MENU, PLAY } from './game.js';
+import { WORLD, MENU, MAXB } from './game.js';
+import { HERO, WEAPON, BOOST, RARITY } from './data.js';
 import { C, TAU, blob, scallop, petal, Stack, paperMaterial } from './paper.js';
-import { HEROES, HeroView } from './heroes.js';
+import { HeroView } from './heroes.js';
+import { gunGeometry, SHOTS } from './props.js';
 import { World } from './world.js';
 import { Fx } from './fx.js';
 import * as audio from './audio.js';
 
 const V = new THREE.Vector3();
+const shotSound = w => ({ tube: 'shoot', sling: 'twang', rifle: 'rattle', shotgun: 'boom', sniper: 'snap', launcher: 'thump', sprayer: 'spray', stapler: 'clack', wand: 'whoosh', hive: 'buzz' }[WEAPON[w].gun[0]]);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function lights(scene) {
@@ -25,14 +28,14 @@ export class View {
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.r.setClearColor('#5a35d0');
     this.scale = 1; this.slow = 0; this.t = 0; this.shake = 0;
-    this.shared = { uTime: { value: 0 }, uPeek: { value: new THREE.Vector3() }, uWho: { value: Array.from({ length: 7 }, () => new THREE.Vector4()) } };
+    this.shared = { uTime: { value: 0 }, uPeek: { value: new THREE.Vector3() }, uWho: { value: Array.from({ length: MAXB }, () => new THREE.Vector4()) } };
 
     this.scene = new THREE.Scene();
     this.sun = lights(this.scene);
     this.cam = new THREE.PerspectiveCamera(30, 1, 60, 5200);
     this.world = new World(this.scene, this.shared);
     this.fx = new Fx(this.scene);
-    this.heroes = []; this.kinds = [0, 1, 2, 3, 4, 5, 6];
+    this.heroes = []; this.focus = null; this.thumbs = new Map();
     this.look = new THREE.Vector2(WORLD / 2, WORLD / 2);
     this.buildMenu();
     this.resize();
@@ -57,21 +60,69 @@ export class View {
     this.menuHeroes = {}; this.spin = 0;
   }
 
-  showHero(kind) {
-    for (const h of Object.values(this.menuHeroes)) h.mesh.visible = false;
-    let h = this.menuHeroes[kind];
-    if (!h) { h = this.menuHeroes[kind] = new HeroView(kind); h.mesh.scale.setScalar(1.75); this.menu.add(h.mesh); }
+  showHero(key, weapon = 'tuba') {
+    let h = this.menuHeroes[key];
+    if (this.menuHero === h && h) { h.setWeapon(weapon); return; }
+    for (const q of Object.values(this.menuHeroes)) q.mesh.visible = false;
+    if (!h) { h = this.menuHeroes[key] = new HeroView(key, weapon); this.menu.add(h.mesh); }
+    h.setWeapon(weapon);
+    // szerokie poroża i skrzydła mają się zmieścić na podeście
+    h.mesh.scale.setScalar(Math.min(1.75, 158 / h.tall * 1.05));
     h.reset(0, 0, Math.PI / 2 + 0.35); h.sq = 0.55; h.sqv = 6; h.lvx = 160; h.tw = -1.6;
     this.menuHero = h; this.spin = 0;
   }
 
-  newMatch(game, kind) {
-    const rest = HEROES.map((_, i) => i).filter(i => i !== kind).sort(() => Math.random() - 0.5);
-    this.kinds = [kind, ...rest];
-    for (const h of this.heroes) { this.scene.remove(h.mesh); h.mesh.material.dispose(); h.mesh.customDepthMaterial.dispose(); }
-    this.heroes = game.brawlers.map(b => { const h = new HeroView(this.kinds[b.id]); h.reset(b.x, b.y, b.angle); h.mesh.scale.setScalar(1.2); this.scene.add(h.mesh); return h; });
+  // Miniatura postaci albo broni: rysujemy ją w rogu płótna i od razu kopiujemy do obrazka.
+  thumb(kind, key) {
+    const id = kind + key;
+    if (this.thumbs.has(id)) return this.thumbs.get(id);
+    if (!this.studio) {
+      const s = this.studio = new THREE.Scene(), sun = lights(s);
+      sun.position.set(-200, 420, 320); sun.castShadow = false;
+      this.scam = new THREE.PerspectiveCamera(22, 1, 10, 2000);
+    }
+    const S = 168, pr = this.r.getPixelRatio(), item = kind === 'h' ? HERO[key] : WEAPON[key], bg = new THREE.Color(RARITY[item.rar].color).lerp(new THREE.Color('#ffffff'), 0.28);
+    let obj, view = null;
+    if (kind === 'h') { view = new HeroView(key, 'tuba'); view.gun.visible = false; obj = view.mesh; obj.rotation.y = -(Math.PI / 2 + 0.45); view.u.uSquash.value = 1; }
+    else {
+      // obok broni leży jej pocisk, bo to po nim najłatwiej ją rozpoznać
+      const mat = paperMaterial('static'), gun = new THREE.Mesh(gunGeometry(key), mat), st = new Stack(); SHOTS[item.shot](st);
+      const g = st.geometry(); g.computeBoundingSphere();
+      const shot = new THREE.Mesh(g, mat); shot.scale.setScalar(21 / g.boundingSphere.radius); shot.position.set(8, 16, 30); shot.rotation.y = 0.3;
+      gun.position.set(-34, 0, -30); obj = new THREE.Group(); obj.add(gun, shot); obj.rotation.y = 0.5;
+    }
+    this.studio.background = bg; this.studio.add(obj);
+    if (kind === 'h') { const bb = view.mesh.geometry; bb.computeBoundingBox(); const d = Math.max(view.tall * 3.5, Math.max(bb.boundingBox.max.z, bb.boundingBox.max.x * 0.95) * 5.4, 200); this.scam.position.set(0, view.tall * 0.62 + d * 0.5, d * 0.86); this.scam.lookAt(0, view.tall * 0.52, 0); }
+    else { this.scam.position.set(0, 165, 165); this.scam.lookAt(2, 14, 0); }
+    this.r.setViewport(0, 0, S / pr, S / pr); this.r.setScissor(0, 0, S / pr, S / pr); this.r.setScissorTest(true);
+    this.r.render(this.studio, this.scam);
+    this.r.setScissorTest(false); this.r.setViewport(0, 0, this.w, this.h);
+    this.studio.remove(obj);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    cv.getContext('2d').drawImage(this.r.domElement, 0, this.r.domElement.height - S, S, S, 0, 0, S, S);
+    const url = cv.toDataURL('image/webp', 0.86);
+    view?.dispose();
+    this.thumbs.set(id, url);
+    return url;
+  }
+
+  newMatch(game) {
+    for (const h of this.heroes) { this.scene.remove(h.mesh); h.dispose(); }
+    this.heroes = [];
+    for (const b of game.brawlers) this.cast(b);
     this.world.rebuild(game); this.fx.reset();
+    this.focus = game.player;
     this.look.set(game.player.x, game.player.y); this.shake = 0;
+  }
+  // nowa postać na miejscu b.id: start meczu albo kolejny wróg w falach
+  cast(b) {
+    const old = this.heroes[b.id];
+    if (old) { this.scene.remove(old.mesh); old.dispose(); }
+    const h = this.heroes[b.id] = new HeroView(b.hero, b.weapon);
+    h.reset(b.x, b.y, b.angle); h.mesh.scale.setScalar(1.2 * b.scale); h.size = b.scale; h.mesh.visible = b.alive;
+    if (!b.alive) h.boom = 1;
+    this.scene.add(h.mesh);
+    return h;
   }
 
   resize() {
@@ -102,47 +153,84 @@ export class View {
   near(x, y) { return Math.max(0, 1 - Math.hypot(x - this.look.x, y - this.look.y) / 950); }
 
   handle(game, hud) {
-    const p = game.player;
+    const p = game.player, at = e => this.near(e.x, e.y);
     for (const e of game.events) {
-      const v = e.who && this.heroes[e.who.id], c = e.who && HEROES[this.kinds[e.who.id]].color;
+      const b = e.who;
+      let v = b && this.heroes[b.id];
+      if (b && e.type !== 'kill' && (!v || v.key !== b.hero || v.size !== b.scale)) v = this.cast(b);
+      const c = b && HERO[b.hero].color;
       switch (e.type) {
         case 'shoot':
           v.push(-Math.cos(e.angle) * 150, -Math.sin(e.angle) * 150); v.squash(-2.6);
           this.fx.burst(e.x + Math.cos(e.angle) * 50, 28, e.y + Math.sin(e.angle) * 50, 5, [c, C.cream, C.lemon], { speed: 230, up: 70, dir: e.angle, spread: 1 });
-          audio.play('shoot', this.near(e.x, e.y)); break;
-        case 'super':
-          v.squash(-7); this.fx.wave(e.x, e.y, 330, c); this.fx.burst(e.x, 40, e.y, 34, [c, C.cream, C.lemon, C.cerise, C.sky], { speed: 380, up: 260 });
-          this.bump(this.near(e.x, e.y) * 13); audio.play('super', this.near(e.x, e.y)); break;
+          audio.play(shotSound(b.weapon), at(e)); break;
+        case 'super': this.superFx(e, v, c); break;
         case 'hit': {
-          const l = Math.hypot(e.vx, e.vy) || 1, src = HEROES[this.kinds[e.src.id]].color;
-          v.push(e.vx / l * 260, e.vy / l * 260); v.squash(-2); v.pop = 1;
-          this.fx.burst(e.x, 34, e.y, 6, [c, src, C.cream], { speed: 190, up: 150, dir: Math.atan2(e.vy, e.vx), spread: 2.4 });
-          if (e.who === p) { audio.play('hurt'); this.bump(6); hud.hurt(); } else audio.play('hit', this.near(e.x, e.y));
-          if (e.src === p || e.who === p) hud.damage(e.who, e.dmg, e.who === p);
+          const l = Math.hypot(e.vx, e.vy) || 1, src = HERO[e.src.hero].color;
+          v.pop = 1;
+          if (!e.dot) { v.push(e.vx / l * 260, e.vy / l * 260); v.squash(-2); }
+          this.fx.burst(e.x, 34, e.y, e.dot ? 2 : 6, e.sh ? [C.sky, C.cobalt, C.cream] : [c, src, C.cream], { speed: 190, up: 150, dir: Math.atan2(e.vy, e.vx), spread: 2.4 });
+          if (b === p) { audio.play(e.dot ? 'burn' : 'hurt'); if (!e.dot) this.bump(6); hud.hurt(); } else audio.play(e.dot ? 'burn' : 'hit', at(e));
+          if (e.src === p || b === p) hud.damage(b, e.dmg, b === p);
           break;
         }
-        case 'wall': this.fx.burst(e.x, 26, e.y, 3, [c, C.cream], { speed: 110, up: 110 }); audio.play('wall', this.near(e.x, e.y)); break;
+        case 'wall': this.fx.burst(e.x, 26, e.y, 3, [c, C.cream], { speed: 110, up: 110 }); audio.play('wall', at(e)); break;
         case 'fizzle': this.fx.burst(e.x, 20, e.y, 1, [c], { speed: 50, up: 40 }); break;
-        case 'pickup': v.squash(3.6); this.fx.burst(e.x, 24, e.y, 10, [C.lemon, C.marigold, C.cream], { speed: 130, up: 220 }); audio.play('pickup', this.near(e.x, e.y)); break;
-        case 'kill': {
-          v.boom = 0; this.fx.wave(e.x, e.y, 150, C.cream);
-          this.fx.burst(e.x, 40, e.y, 46, [c, C.cream, C.lemon, C.cerise, C.lime, C.sky], { speed: 280, up: 330 });
-          this.bump(this.near(e.x, e.y) * 10); audio.play('kill', this.near(e.x, e.y)); hud.kill(e.who); break;
+        case 'blast': this.fx.wave(e.x, e.y, e.r * 1.05, C.lemon); this.fx.burst(e.x, 24, e.y, 16, [C.red, C.orange, C.lemon, C.cream], { speed: 300, up: 260 }); this.bump(at(e) * 5); audio.play('blast', at(e)); break;
+        case 'pop': this.fx.wave(e.x, e.y, 70, C.violet); this.fx.burst(e.x, 40, e.y, 14, [C.violet, C.lemon, C.cerise], { speed: 240, up: 200 }); audio.play('blast', at(e) * 0.7); break;
+        case 'zap': this.fx.zap(e.x, e.y, e.x2, e.y2); audio.play('zap', at(e)); break;
+        case 'pickup': v.squash(3.6); this.fx.burst(e.x, 24, e.y, 10, [C.lemon, C.marigold, C.cream], { speed: 130, up: 220 }); audio.play('pickup', at(e)); break;
+        case 'crate': {
+          const bo = BOOST[e.boost];
+          v.squash(4); this.fx.burst(e.x, 34, e.y, 26, [C.violet, C.marigold, C.cerise, bo.color, C.cream], { speed: 230, up: 340 }); this.fx.wave(e.x, e.y, 90, bo.color);
+          audio.play(e.boost === 'prank' ? 'prank' : 'crate', at(e)); if (b === p) hud.boost(bo, e.label); break;
         }
-        case 'empty': audio.play('empty'); hud.empty(); break;
-        case 'superReady': audio.play('ready'); break;
-        case 'won': audio.play('won'); this.fx.burst(p.x, 60, p.y, 160, [C.cerise, C.lemon, C.lime, C.sky, C.cream, C.orange], { speed: 420, up: 520 }); break;
-        case 'lost': audio.play('lost'); break;
+        case 'heal': v.squash(3); this.fx.burst(e.x, 30, e.y, 12, [C.lime, C.leaf, C.cream], { speed: 90, up: 300 }); audio.play('heal', at(e)); break;
+        case 'revive': v.squash(6); this.fx.wave(e.x, e.y, 170, C.lemon); this.fx.burst(e.x, 40, e.y, 40, [C.lemon, C.cream, c], { speed: 250, up: 380 }); audio.play('ready', at(e)); if (b === p) hud.toast('Kopia zapasowa', 'Wstajesz jeszcze raz'); break;
+        case 'spawn': v = this.cast(b); v.sq = 0.5; v.sqv = 7; this.fx.wave(e.x, e.y, b.scale > 1 ? 200 : 80, b.scale > 1 ? C.red : C.cream); this.fx.burst(e.x, 30, e.y, 12, [c, C.cream], { speed: 160, up: 220 }); if (b.scale > 1) { this.bump(9); audio.play('boss'); } break;
+        case 'wave': hud.toast(e.boss ? 'Fala z bossem' : `Fala ${e.n}`, e.boss ? 'Trzymajcie się razem' : ''); audio.play(e.boss ? 'boss' : 'ready'); break;
+        case 'cleared': hud.toast('Fala odparta', 'Zbierz gwiazdki, zaraz następna'); audio.play('won'); break;
+        case 'kill': {
+          v.boom = 0; this.fx.wave(e.x, e.y, 150 * b.scale, C.cream);
+          this.fx.burst(e.x, 40, e.y, 46, [c, C.cream, C.lemon, C.cerise, C.lime, C.sky], { speed: 280, up: 330 });
+          this.bump(at(e) * 10); audio.play('kill', at(e)); hud.kill(b, e.src, p); break;
+        }
+        case 'empty': if (b === p) { audio.play('empty'); hud.empty(); } break;
+        case 'superReady': if (b === p) audio.play('ready'); break;
+        case 'fallen': audio.play('lost'); break;
+        case 'end': if (e.win === p.team) { audio.play('won'); this.fx.burst(p.x, 60, p.y, 160, [C.cerise, C.lemon, C.lime, C.sky, C.cream, C.orange], { speed: 420, up: 520 }); } else if (p.alive) audio.play('lost'); break;
       }
     }
     game.events.length = 0;
   }
+  superFx(e, v, c) {
+    const n = this.near(e.x, e.y), k = e.kind;
+    v.squash(-7);
+    const big = { nova: 330, frost: 330, pull: 400, heal: 300, mines: 180 }[k];
+    if (big) this.fx.wave(e.x, e.y, big, { frost: C.sky, heal: C.lime, pull: C.lemon }[k] || c);
+    this.fx.burst(e.x, 40, e.y, k === 'ghost' ? 20 : 34, { frost: [C.sky, C.cream, C.mint], heal: [C.lime, C.leaf, C.cream], breath: [C.red, C.orange, C.lemon], ghost: [C.cream, '#c9d1de'] }[k] || [c, C.cream, C.lemon, C.cerise, C.sky], { speed: 380, up: 260 });
+    this.bump(n * (k === 'nova' || k === 'dash' || k === 'frost' ? 13 : 6));
+    audio.play({ heal: 'heal', frost: 'frost', ghost: 'ghost', shield: 'shield', breath: 'fire' }[k] || 'super', n);
+  }
   bump(v) { if (!calm) this.shake = Math.min(18, this.shake + v); }
 
   visible(game, b) {
-    const p = game.player;
-    return b.alive && (b.isPlayer || !b.inBush || !p.alive || Math.hypot(b.x - p.x, b.y - p.y) <= 220);
+    if (!b.alive) return false;
+    const p = game.player, eye = p.alive ? p : this.focus || p;
+    return b === p || !p.alive && !eye.alive || game.sees(eye, b);
   }
+
+  // kto jest w kamerze: gracz, a po jego śmierci wybrany sojusznik albo ktoś, kto jeszcze gra
+  pickFocus(game) {
+    const p = game.player;
+    if (p.alive || (game.solo && game.mode === 'ffa')) return p;
+    const f = this.focus;
+    if (f && f !== p && f.alive && game.brawlers.includes(f)) return f;
+    if (game.mode === 'team' && p.respawn > 0) return p;
+    const up = game.brawlers.filter(b => b.alive && !b.enemy);
+    return up.find(b => b.team === p.team) || up.find(b => b.human) || up[0] || p;
+  }
+  nextFocus(game) { const up = game.brawlers.filter(b => b.alive && !b.enemy); if (up.length) this.focus = up[(up.indexOf(this.focus) + 1) % up.length]; }
 
   render(game, dt, aim, hud) {
     this.t += dt; const t = this.t;
@@ -151,18 +239,29 @@ export class View {
     this.handle(game, hud);
     const p = game.player;
 
-    game.brawlers.forEach((b, i) => {
-      const h = this.heroes[i], seen = this.visible(game, b);
+    for (const b of game.brawlers) {
+      let h = this.heroes[b.id];
+      if (!h || h.key !== b.hero || h.size !== b.scale) h = this.cast(b);
+      if (b.alive && h.boom >= 0 && h.boom >= 1) { h.reset(b.x, b.y, b.angle); }
+      h.setWeapon(b.weapon);
+      const seen = this.visible(game, b);
       h.sync(b.x, b.y, b.angle, dt, t);
       if (h.boom < 0) h.mesh.visible = seen;
       h.pop = Math.max(0, h.pop - dt * 7);
-      if (h.boom < 0) h.u.uFlash.value = h.pop * 0.6;
-      h.u.uGhost.value = b.isPlayer && b.inBush ? 0.9 : 0;
-      this.shared.uWho.value[i].set(b.x, b.y, seen ? 1 : 0, 0);
-    });
-    this.shared.uPeek.value.set(p.x, p.y, p.alive ? 1 : 0);
+      if (h.boom < 0) h.u.uFlash.value = Math.max(h.pop * 0.6, b.safe > 0 ? 0.25 + 0.2 * Math.sin(t * 14) : 0);
+      h.u.uGhost.value = b.alive && b.hidden && seen && b.team === p.team ? 0.9 : 0;
+      // zabarwienie: szał, płomień, sklejenie
+      const tint = h.u.uTint.value;
+      if (b.rage > 0) tint.set(1, 0.1, 0.05, 0.25 + 0.12 * Math.sin(t * 18)); else if (b.burnT > 0) tint.set(1, 0.35, 0, 0.28); else if (b.slowT > 0) tint.set(0.25, 0.65, 1, 0.32); else tint.w = 0;
+      if (b.burnT > 0 && seen && Math.random() < dt * 22) this.fx.burst(b.x + Math.random() * 30 - 15, 50, b.y + Math.random() * 30 - 15, 1, [C.orange, C.lemon, C.red], { speed: 30, up: 260 });
+      this.shared.uWho.value[b.id].set(b.x, b.y, seen ? 1 : 0, 0);
+    }
+    for (let i = game.brawlers.length; i < MAXB; i++) this.shared.uWho.value[i].z = 0;
+    const eye = this.focus = this.pickFocus(game);
+    this.shared.uPeek.value.set(eye.x, eye.y, eye.alive ? 1 : 0);
+    this.world.kisiel.visible = game.mode === 'ffa';
     this.world.kisiel.material.uniforms.uR.value = game.zoneR;
-    this.fx.sync(game, this.kinds, dt, t);
+    this.fx.sync(game, dt, t, b => this.visible(game, b));
     this.fx.setAim(game, p.alive ? aim : null);
     this.fx.ring.visible = p.alive; this.fx.ring.position.set(p.x, 9, p.y); this.fx.ring.rotation.y = t * 0.6;
 
@@ -171,7 +270,7 @@ export class View {
       const lo = -60 + half, hi = WORLD + 60 - half; return lo > hi ? WORLD / 2 : Math.max(lo, Math.min(hi, v));
     };
     const k = Math.min(1, dt * 9);
-    this.look.x += (lim(p.x, halfW) - this.look.x) * k; this.look.y += (lim(p.y, halfH) - this.look.y) * k;
+    this.look.x += (lim(eye.x, halfW) - this.look.x) * k; this.look.y += (lim(eye.y, halfH) - this.look.y) * k;
     this.shake *= Math.exp(-dt * 7);
     const sx = Math.sin(t * 71) * this.shake, sz = Math.cos(t * 57) * this.shake, pitch = 0.98;
     this.cam.position.set(this.look.x + sx, Math.sin(pitch) * this.dist, this.look.y + Math.cos(pitch) * this.dist + sz);
