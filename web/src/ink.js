@@ -62,7 +62,7 @@ export class Ink {
             sat = mix(sat, vec3(sat.r, sat.g*.62, max(sat.b, sat.r*.55)), .7); return mix(sat*.86, g, .16);
           }
           // czysta kreska: spokojne, lekko przygaszone barwy
-          return mix(mix(vec3(l*l), col, .88), vec3(.95,.9,.78), .09);
+          return mix(mix(vec3(l*l), col, .92), vec3(.95,.9,.78), .1*smoothstep(.16,.5,l));
         }
         void main(){
           vec2 p = gl_FragCoord.xy, q = p/uS;

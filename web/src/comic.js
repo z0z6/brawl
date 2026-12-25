@@ -63,7 +63,7 @@ export function comicWall(w, i) {
     for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
       const l = w.l + W * a / nx + 1, r = w.l + W * (a + 1) / nx - 1, t = w.t + D * b / nz + 1, d = w.t + D * (b + 1) / nz - 1, H = 34 + ((a + b + i) % 2) * 7;
       const p = 9 + (a + b) % 2;
-      st.sheet(box(l + 2, t + 2, r - 2, d - 2), 0, H, '#f2a93b', { part: p });
+      st.sheet(box(l + 2, t + 2, r - 2, d - 2), 0, H - 2, '#f2a93b', { part: p });
       for (const y of [0, H - 7]) st.sheet(box(l, t, r, d), y, 7, '#ffd06a', { part: p + 2 });
       st.sheet(box(l + 9, t + 9, r - 9, d - 9), H - 3, 3.6, '#f2a93b', { part: p });
       const L = Math.hypot(r - l - 16, d - t - 16) / 2, an = Math.atan2(d - t - 16, r - l - 16);

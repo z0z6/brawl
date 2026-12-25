@@ -13,6 +13,6 @@ if (a) {
   b.onclick = () => { set(i + 1); b.blur(); };
   addEventListener('keydown', e => { if (e.code === 'KeyK' && e.target.tagName !== 'INPUT') set(i + 1); });
   addEventListener('hashchange', () => key() >= 0 && set(key()));
-  document.body.append(b); set(Math.max(0, key()));
+  document.body.append(b); set(key() >= 0 ? key() : LOOKS.findIndex(l => l.key === 'kreska'));
   a.look = set;
 }

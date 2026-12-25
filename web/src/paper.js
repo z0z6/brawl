@@ -157,7 +157,7 @@ export class Stack {
     const mix = (a, b) => a.map((v, i) => (v + b[i]) / 2), id0 = this.count; this.count += L;
     const out = P[1].reduce((s, p, i) => s + N[1][i][0] * (p[0] - mid(rings[0])[0]) + N[1][i][2] * (p[2] - mid(rings[0])[1]), 0) < 0 ? -1 : 1;
     const quad = (A, B, C2, D, a, b, c2, d, layer) => {
-      col.set(this.ink(c(layer), part, 0.24)); const k = [col.r, col.g, col.b];
+      col.set(this.ink(c(layer), part, 0.256)); const k = [col.r, col.g, col.b];
       const vs = out > 0 ? [A, C2, B, B, C2, D] : [A, B, C2, B, D, C2], ns = out > 0 ? [a, c2, b, b, c2, d] : [a, b, c2, b, d, c2];
       vs.forEach((v, i) => { this.p.push(...v); this.n.push(...ns[i].map(q => q * out)); this.c.push(...k); this.l.push(v[1], id0 + layer); this.q.push(this.k); });
     };
