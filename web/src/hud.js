@@ -117,7 +117,7 @@ export class Hud {
     const wait = Math.ceil(15 - game.time), foes = game.waveLeft + game.brawlers.filter(b => b.enemy && b.alive).length;
     this.set('zone', m === 'team' ? `Do ${TEAM_GOAL} pokonanych · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
       : m === 'waves' ? (game.waveT > 0 ? `Następna fala za ${Math.ceil(game.waveT)} s` : `${pl(foes, 'Został', 'Zostało', 'Zostało')} ${foes} ${pl(foes, 'wróg', 'wrogów', 'wrogów')}`)
-        : inGoo ? 'Uciekaj z kisielu!' : wait > 0 ? `Kisiel rusza za ${wait} s` : game.zoneR > 260 ? 'Kisiel się zbliża' : 'Kisiel stanął');
+        : game.zoneR < 260 ? 'Dogrywka! Kisiel zalewa arenę' : inGoo ? 'Uciekaj z kisielu!' : wait > 0 ? `Kisiel rusza za ${wait} s` : game.zoneR > 260 ? 'Kisiel się zbliża' : 'Kisiel stanął');
 
     // działające niespodzianki
     for (const k in p.boosts) {

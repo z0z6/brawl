@@ -5,11 +5,12 @@ Wygląda jak europejski album: czysta kreska, spokojne kolory, dymki i napisy �
 
 ## Co jest w grze
 - **Trzy tryby**, samemu lub ze znajomymi: *Ostatni na arenie* (każdy na każdego), *Drużyny* (do 20 pokonanych) i *Fale* (współpraca, 10 fal, dwóch bossów).
+- **Cztery poziomy trudności**: *Łatwizna*, *Ciut trudniej*, *Trochę trzeba się napocić* i *Jest ciężko*. Im wyżej, tym boty celniej strzelają i lepiej uciekają, a nagrody rosną. Każde konto pamięta swój poziom, w pokoju wybiera go gospodarz.
 - **24 postacie** z własnym życiem, szybkością, ulubioną bronią i jedną z 12 supermocy. Siedem jest od razu, resztę zdobywa się za ścinki lub ze skrzynek.
 - **28 broni** w czterech rzadkościach: odbijające się, naprowadzane, wybuchające, pułapki, bumerang i inne. Każda ma 5 poziomów.
 - **28 perków** (do trzech naraz, 5 poziomów) i **skrzynki na arenie** z jedną z 13 niespodzianek.
 - **Rozwój**: poziom konta, poziom każdej postaci i punkty na życie, atak, szybkość i super.
-- **Skrzynki z nagrodami**, 37 osiągnięć i 12 odznak w czterech stopniach. Ścinki zarabia się tylko graniem.
+- **Skrzynki z nagrodami**, 38 osiągnięć i 12 odznak w czterech stopniach. Ścinki zarabia się tylko graniem.
 - **Konta i zapis**: kilka kont na urządzeniu, zapis automatyczny, trzy zapisy ręczne na konto, dokończenie przerwanego meczu, przenoszenie konta plikiem.
 
 ## Gra ze znajomymi
@@ -92,6 +93,7 @@ Po zmianie w `web/src`:
     cd web
     npm ci
     npm test        # mecze bez grafiki, konta, gra sieciowa z opóźnieniem
+    npm run trudnosc # jak często wygrywa ten sam gracz na każdym poziomie trudności
     npm run balance # turniej botów: kto wygrywa za często
     npm run build   # składa app/src/main/assets/index.html
 

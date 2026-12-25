@@ -1,7 +1,7 @@
 // Gra obok siebie. Jeden telefon jest gospodarzem: liczy całą grę i rozsyła jej stan.
 // Goście wysyłają tylko ruchy i strzały, a u siebie wygładzają obraz. Serwera nie ma.
 import { Game, MAXB, PLAY } from './game.js';
-import { HERO, MODES, WEAPON } from './data.js';
+import { cleanDiff, HERO, MODES, WEAPON } from './data.js';
 import { cleanBuild, cleanName, fairBuild } from './profile.js';
 
 export const PROTO = 1;
@@ -151,7 +151,7 @@ export class Session {
   constructor(link, me, cb) {
     this.link = link; this.cb = cb; this.role = ''; this.kind = ''; this.playing = false; this.net = null; this.game = null;
     this.me = me; // { name, badge, lvl, build }
-    this.players = []; this.mode = 'ffa'; this.fair = true; this.myId = 0; this.stall = 0;
+    this.players = []; this.mode = 'ffa'; this.fair = true; this.diff = 1; this.myId = 0; this.stall = 0;
   }
   get isHost() { return this.role === 'host'; }
   get limit() { return MAX_PLAYERS[this.kind] || 8; }
@@ -202,7 +202,7 @@ export class Session {
       else if (m.k === 'i' && this.playing && this.game) this.input(p, m);
       return;
     }
-    if (m.k === 'lobby') { this.players = m.p.map(q => ({ ...this.card(q), id: q.id, ready: !!q.ready, team: q.team ? 1 : 0 })); this.mode = MODES[m.mode] ? m.mode : 'ffa'; this.fair = !!m.fair; this.myId = m.you; this.joined = true; this.busy = !!m.busy; this.cb.lobby(); }
+    if (m.k === 'lobby') { this.players = m.p.map(q => ({ ...this.card(q), id: q.id, ready: !!q.ready, team: q.team ? 1 : 0 })); this.mode = MODES[m.mode] ? m.mode : 'ffa'; this.fair = !!m.fair; this.diff = cleanDiff(m.diff); this.myId = m.you; this.joined = true; this.busy = !!m.busy; this.cb.lobby(); }
     else if (m.k === 'start') { this.playing = true; this.cb.start(m.g, m.me); }
     else if (m.k === 's' && this.net) this.net.apply(m);
     else if (m.k === 'end') { if (this.game && this.playing) { this.playing = false; this.game.over = true; this.game.win = m.w; this.game.endTimer = 0; const b = this.game.player; b.st = { ...b.st, ...m.st }; b.place = m.pl; this.game.emit('end', { win: m.w }); this.cb.end(); } }
@@ -225,11 +225,12 @@ export class Session {
   ready(r) { if (!this.isHost) this.tell(0, { k: 'ready', r }); }
   swapTeam(id = this.myId) { if (this.isHost) { const p = this.players.find(q => q.id === id); if (p) p.team = p.team ? 0 : 1; this.lobby(); } else this.tell(0, { k: 'team' }); }
   setMode(mode) { this.mode = mode; this.lobby(); }
+  setDiff(diff) { this.diff = diff; this.lobby(); }
   setFair(v) { this.fair = v; this.lobby(); }
   lobby() {
     if (!this.isHost) return;
     const p = this.players.map(({ id, name, badge, lvl, build, ready, team }) => ({ id, name, badge, lvl, build, ready, team }));
-    for (const q of this.players) if (q.id) this.tell(q.id, { k: 'lobby', p, mode: this.mode, fair: this.fair, you: q.id, busy: this.playing });
+    for (const q of this.players) if (q.id) this.tell(q.id, { k: 'lobby', p, mode: this.mode, fair: this.fair, diff: this.diff, you: q.id, busy: this.playing });
     this.cb.lobby();
   }
 
@@ -239,7 +240,7 @@ export class Session {
     this.game = game;
     game.netHost = true;
     this.players.forEach((p, i) => { p.slot = i; p.seq = 0; });
-    game.start({ mode: this.mode, players: this.players.map(p => ({ ctrl: p.id ? 'net' : 'local', name: p.name, badge: p.badge, lvl: p.lvl, team: p.team, build: this.fair ? fairBuild(p.build) : p.build })) });
+    game.start({ mode: this.mode, diff: this.diff, players: this.players.map(p => ({ ctrl: p.id ? 'net' : 'local', name: p.name, badge: p.badge, lvl: p.lvl, team: p.team, build: this.fair ? fairBuild(p.build) : p.build })) });
     game.solo = false;
     this.net = new HostSync(game); this.playing = true;
     const g = this.net.first();

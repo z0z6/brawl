@@ -1,13 +1,13 @@
 // Konta graczy, rozwój, nagrody, zapis i odczyt. Bez grafiki; pamięć podaje się z zewnątrz,
 // dzięki czemu testy działają bez przeglądarki.
-import {
+import { DIFFS, cleanDiff,
   HEROES, HERO, START_HEROES, WEAPONS, WEAPON, START_WEAPONS, PERKS, PERK, START_PERKS, CHESTS, CHEST, ACHIEVEMENTS, ACH, BADGES, BADGE,
   MAX_WEAPON_LV, MAX_PERK_LV, CARDS_FOR, COINS_FOR, PERK_SLOT_LEVELS, TRACKS, TRACK_MAX, MAX_HERO_LV, heroXpFor, accountXpFor, levelOf, perkValue, MODES,
 } from './data.js';
 
 export const SLOTS = 3;
 const VERSION = 1;
-const COUNTERS = ['matches', 'wins', 'kills', 'bestKills', 'dmg', 'cubes', 'crates', 'supers', 'pranks', 'waves', 'bestWave', 'teamWins', 'multi', 'multiWins', 'flawless', 'close', 'pacifist', 'chests', 'upgrades', 'coinsEarned', 'seconds'];
+const COUNTERS = ['matches', 'wins', 'kills', 'bestKills', 'dmg', 'cubes', 'crates', 'supers', 'pranks', 'waves', 'bestWave', 'teamWins', 'multi', 'multiWins', 'flawless', 'close', 'hardWins', 'pacifist', 'chests', 'upgrades', 'coinsEarned', 'seconds'];
 
 const int = (v, lo, hi, d = lo) => { v = Math.floor(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -15,7 +15,7 @@ export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').
 export function newProfile(name, id) {
   const p = {
     v: VERSION, id, name: cleanName(name) || 'Gracz', created: Date.now(), xp: 0, coins: 120,
-    heroes: {}, weapons: {}, perks: {}, hero: 'kogut', eq: [null, null, null], chests: { paper: 1, cut: 0, gold: 0, legend: 0 },
+    heroes: {}, weapons: {}, perks: {}, hero: 'kogut', diff: 0, eq: [null, null, null], chests: { paper: 1, cut: 0, gold: 0, legend: 0 },
     stats: Object.fromEntries(COUNTERS.map(k => [k, 0])), wonWith: {}, ach: {}, badge: '', saved: 0,
   };
   for (const k of START_HEROES) p.heroes[k] = { xp: 0, up: [0, 0, 0, 0], w: 'tuba' };
@@ -43,6 +43,7 @@ export function sanitize(raw) {
     for (const x of list) { const r = raw[key]?.[x.key]; if (r) p[key][x.key] = { l: int(r.l, 1, max), c: int(r.c, 0, 999, 0) }; }
   }
   for (const h of Object.values(p.heroes)) if (!p.weapons[h.w]) h.w = 'tuba';
+  p.diff = cleanDiff(raw.diff); // konta sprzed poziomów trudności grają dalej na zwykłym
   if (p.heroes[raw.hero]) p.hero = raw.hero;
   const lv = level(p);
   p.eq = [0, 1, 2].map(i => (p.perks[raw.eq?.[i]] && lv >= PERK_SLOT_LEVELS[i] ? raw.eq[i] : null));
@@ -94,9 +95,9 @@ export function cleanBuild(b) {
 }
 // rozwinięta postać spotyka trochę silniejsze boty, ale rozwój i tak się opłaca
 // Pierwsze mecze na nowym koncie są łagodniejsze.
-export function botPower(b, matches = 99) {
+export function botPower(b) {
   const extra = b.up[0] * 0.04 + b.up[1] * 0.04 + (b.wl - 1) * 0.06 + Object.values(b.perks).reduce((s, l) => s + 0.02 + 0.01 * l, 0);
-  return (1 + extra * 0.4) * (matches < 3 ? 0.82 : matches < 8 ? 0.92 : 1);
+  return 1 + extra * 0.4;
 }
 
 // ---------- zakupy i rozwój ----------
@@ -209,6 +210,7 @@ export function reward(p, r) {
     s.wins++; p.wonWith[hero] = 1;
     if (r.mode === 'team') s.teamWins++;
     if (r.multi) s.multiWins++;
+    if (r.diff === DIFFS.length - 1) s.hardWins++;
     if (r.hpLeft > 0.9) s.flawless++;
     if (r.hpLeft > 0 && r.hpLeft < 0.1) s.close++;
   }
@@ -217,6 +219,8 @@ export function reward(p, r) {
   const placePts = r.mode === 'ffa' ? Math.round(45 * (r.of - r.place) / Math.max(1, r.of - 1)) : r.mode === 'waves' ? st.waves * 9 : r.won ? 45 : 18;
   let xp = 12 + placePts + Math.min(st.kills, 25) * 6 + (r.won ? 20 : 0), coins = 12 + Math.round(placePts * 0.9) + Math.min(st.kills, 25) * 6 + (r.won ? 20 : 0);
   if (r.multi) { xp = Math.round(xp * 1.2); coins = Math.round(coins * 1.2); }
+  const pay = DIFFS[cleanDiff(r.diff)].pay;
+  xp = Math.round(xp * pay); coins = Math.round(coins * pay);
   const perk = k => (p.eq.includes(k) && slotOpen(p, p.eq.indexOf(k)) ? perkValue(k, p.perks[k].l) : 0);
   xp = Math.round(xp * (1 + perk('nauka') / 100)); coins = Math.round(coins * (1 + perk('szczescie') / 100));
   p.xp += xp; p.heroes[hero].xp += xp; p.coins += coins; s.coinsEarned += coins;
@@ -228,7 +232,7 @@ export function reward(p, r) {
   for (let l = before.lv + 1; l <= after.lv; l++) chests.push(l % 10 === 0 ? 'legend' : l % 5 === 0 ? 'gold' : l % 2 === 0 ? 'cut' : 'paper');
   for (const c of chests) p.chests[c]++;
   return {
-    xp, coins, chests, hero, levelUp: after.lv > before.lv ? after.lv : 0, heroUp: after.hero > before.hero ? after.hero : 0,
+    xp, coins, pay, chests, hero, levelUp: after.lv > before.lv ? after.lv : 0, heroUp: after.hero > before.hero ? after.hero : 0,
     slot: PERK_SLOT_LEVELS.findIndex(l => l > before.lv && l <= after.lv) + 1,
     ach: ACHIEVEMENTS.filter(a => !ready.has(a.key) && achState(p, a) === 'ready'),
     badges: BADGES.filter(b => badgeTier(p, b) > tiers[b.key]).map(b => ({ badge: b, tier: badgeTier(p, b) })),

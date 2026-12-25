@@ -1,5 +1,5 @@
 // Ekrany poza areną: postacie, bronie, perki, skrzynki, nagrody, konto i gra ze znajomymi.
-import { HEROES, HERO, SUPERS, WEAPONS, WEAPON, PERKS, PERK, RARITY, TRACKS, TRACK_MAX, CHESTS, CHEST, ACHIEVEMENTS, BADGES, TIERS, MODES, MAX_WEAPON_LV, MAX_PERK_LV, MAX_HERO_LV, PERK_SLOT_LEVELS, WEAPON_LV_BONUS, perkText } from './data.js';
+import { DIFFS, HEROES, HERO, SUPERS, WEAPONS, WEAPON, PERKS, PERK, RARITY, TRACKS, TRACK_MAX, CHESTS, CHEST, ACHIEVEMENTS, BADGES, TIERS, MODES, MAX_WEAPON_LV, MAX_PERK_LV, MAX_HERO_LV, PERK_SLOT_LEVELS, WEAPON_LV_BONUS, perkText } from './data.js';
 import * as P from './profile.js';
 import { icon, badgeSvg } from './icons.js';
 import { pl } from './hud.js';
@@ -29,6 +29,9 @@ const ic = (k, s) => h('span.i', { html: icon(k, s) });
 const coins = (n, s = 18) => h('span.coins', ic('coin', s), num(n));
 const bar = (v, of, label) => h('div.meter', { style: { '--v': `${Math.max(0, Math.min(100, of ? v / of * 100 : 100))}%` } }, label ? h('span', label) : null);
 
+const pips = i => h('span.pips', { 'aria-hidden': 'true' }, DIFFS.map((d, k) => h('i' + (k <= i ? '.on' : ''))));
+const payText = d => (d.pay === 1 ? 'Zwykłe nagrody' : `Nagrody ${d.pay > 1 ? '+' : '−'}${Math.round(Math.abs(d.pay - 1) * 100)}%`);
+
 const chestSvg = (key, size = 96) => {
   const [a, b] = CHEST[key].colors;
   return `<svg class="chest" width="${size}" height="${size * 0.86}" viewBox="0 0 112 96" aria-hidden="true"><path d="M10 44h92v44l-6 6H16l-6-6z" fill="#1a1426"/><path d="M12 44h88v40l-5 5H17l-5-5z" fill="${b}"/><path d="M12 52h88v7H12zM12 68h88v7H12z" fill="${a}"/><g class="lid"><path d="M8 44l6-28 10-10h64l10 10 6 28z" fill="#1a1426"/><path d="M12 41l5-23 9-8h60l9 8 5 23z" fill="${a}"/><path d="M15 28h82l1.500 6h-85z" fill="${b}"/></g><path d="M48 6h16v84H48z" fill="#fff6e6"/><path d="M56 34l4.300 9.300 10.200 1.100-7.600 6.900 2.200 10-9.100-5.100-9.100 5.100 2.200-10-7.600-6.900 10.200-1.100z" fill="#ffe04a" stroke="#1a1426" stroke-width="3" paint-order="stroke"/></svg>`;
@@ -43,6 +46,7 @@ export class UI {
     this.navs = {};
     for (const [k, name, i] of nav) { const b = h('button', { onclick: () => { this.tap(); this.open(k); } }, ic(i, 22), h('span', name), h('em')); this.navs[k] = b.lastChild; $('nav').append(b); }
     for (const [k, m] of Object.entries(MODES)) $('modes').append(h('button', { role: 'radio', 'data-k': k, onclick: () => { this.tap(); this.act.mode(k); } }, ic(m.icon, 18), m.name));
+    $('level').onclick = () => { this.tap(); this.levels(this.p.diff, i => this.act.level(i)); };
     $('who').onclick = () => { this.tap(); this.open('account'); };
   }
   tap(s = 'tap') { this.act.sound(s); }
@@ -55,6 +59,7 @@ export class UI {
     $('who').replaceChildren(h('img', { src: this.v.thumb('h', p.hero), alt: '', width: 40, height: 40 }), h('div', h('b', p.name), h('div.lv', h('span', `Poziom ${a.lv}`), bar(a.xp, a.need))), code ? h('span', { html: badgeSvg(code, 36) }) : '');
     $('who').setAttribute('aria-label', `Konto ${p.name}, poziom ${a.lv}`);
     $('purse').replaceChildren(coins(p.coins, 20));
+    $('level').replaceChildren(pips(p.diff), h('span', DIFFS[p.diff].name)); $('level').setAttribute('aria-label', `Poziom trudności: ${DIFFS[p.diff].name}. Zmień`);
     const free = Object.keys(p.heroes).some(k => P.freePoints(p, k) > 0 && p.heroes[k].up.some(u => u < TRACK_MAX));
     const dots = { heroes: free ? '!' : '', weapons: Object.keys(p.weapons).some(k => P.canUpgrade(p, 'weapons', k)) ? '!' : '', perks: Object.keys(p.perks).some(k => P.canUpgrade(p, 'perks', k)) || (p.eq.some((k, i) => !k && P.slotOpen(p, i)) && Object.keys(p.perks).length > p.eq.filter(Boolean).length) ? '!' : '', chests: P.chestCount(p) || '', awards: P.readyAch(p) || '' };
     for (const k in this.navs) { this.navs[k].textContent = dots[k] || ''; }
@@ -64,6 +69,10 @@ export class UI {
     $('how').hidden = p.stats.matches >= 3;
   }
   modes(k) { for (const b of $('modes').children) b.setAttribute('aria-checked', b.dataset.k === k); }
+
+  levels(now, pick) {
+    this.dialog(h('div.levels', h('h4', 'Poziom trudności'), DIFFS.map((d, i) => h('button.opt', { 'aria-pressed': i === now, onclick: () => { this.tap(); this.shut(); pick(i); } }, pips(i), h('div', h('b', d.name), h('small', d.line)), h('span.pay', payText(d))))));
+  }
 
   // ---------- panel ----------
   open(name, arg) {
@@ -283,6 +292,7 @@ export class UI {
     const left = [h('h5', `W pokoju ${s.players.length} z ${MAX_PLAYERS[s.kind]}`), h('div.list', s.players.map(row)), host ? null : h('p.hint', 'Mecz zaczyna gospodarz, gdy wszyscy będą gotowi.'), s.players.length < 2 ? h('p.hint', 'Czekam na znajomych. Niech wybiorą „Ze znajomymi”, to samo połączenie i „Dołącz”.') : null,
       host && n.info ? h('p.hint', s.kind === 'bt' ? `Szukajcie telefonu: ${n.info}` : `Adres do wpisania ręcznie: ${n.info}`) : null, n.status ? h('p.hint', n.status) : null, n.error ? h('p.bad', n.error) : null];
     const right = [h('h5', 'Tryb'), Object.entries(MODES).map(([k, m]) => h('button.opt', { 'aria-pressed': s.mode === k, disabled: !host, onclick: () => { this.tap(); s.setMode(k); } }, ic(m.icon, 24), h('div', h('b', m.name), h('small', m.multi)))),
+      h('button.opt', { disabled: !host, onclick: () => { this.tap(); this.levels(s.diff, i => { s.setDiff(i); this.draw(); }); } }, pips(s.diff), h('div', h('b', `Boty: ${DIFFS[s.diff].name}`), h('small', host ? 'Stuknij, żeby zmienić poziom trudności' : 'Poziom trudności wybiera gospodarz'))),
       h('button.opt', { 'aria-pressed': s.fair, disabled: !host, onclick: () => { this.tap(); s.setFair(!s.fair); } }, ic(s.fair ? 'check' : 'lock', 24), h('div', h('b', 'Równe szanse'), h('small', s.fair ? 'Poziomy postaci, broni i perków nie liczą się' : 'Każdy gra tym, co sobie rozwinął'))),
       h('div.row.l.acts', host ? h('button.btn', { disabled: s.players.length < 2 || s.playing, onclick: () => { this.tap(); this.act.begin(); } }, wait && others.length ? 'Start mimo to' : 'Start') : s.busy ? h('p.inuse', 'Trwa mecz. Wejdziesz do następnego') : h('button.btn', { onclick: () => { this.tap('ready'); s.ready(!me?.ready); } }, me?.ready ? 'Jeszcze nie' : 'Gotowe'),
         h('button.btn.sm.alt', { onclick: () => { this.tap(); this.fromRoom = true; this.open('heroes'); } }, 'Zmień postać'), h('button.btn.sm.alt', { onclick: () => { this.tap(); this.fromRoom = true; this.open('weapons'); } }, 'Zmień broń'))];
@@ -304,10 +314,10 @@ export class UI {
 
   // ---------- koniec meczu ----------
   loot(r) {
-    const p = this.p, a = P.accountProgress(p), hp = P.heroProgress(p, r.hero);
+    const p = this.p, a = P.accountProgress(p), hp = P.heroProgress(p, r.hero), low = innerHeight < 480, most = low ? 1 : 3; // na niskim ekranie krócej, żeby przyciski się zmieściły
     const extra = [r.levelUp ? h('p.big', ic('arrow', 20), `Konto na poziomie ${r.levelUp}`) : null, r.slot ? h('p.big', ic('sheet', 20), 'Nowe miejsce na perk') : null, r.heroUp ? h('p.big', ic('user', 20), `${HERO[r.hero].name} na poziomie ${r.heroUp}: masz punkt rozwoju`) : null,
-      ...r.ach.slice(0, 3).map(x => h('p', ic('crown', 18), `Osiągnięcie: ${x.name}`)), r.ach.length > 3 ? h('p', `i jeszcze ${r.ach.length - 3}`) : null, ...r.badges.slice(0, 2).map(b => h('p', h('span', { html: badgeSvg(`${b.badge.key}:${b.tier}`, 26) }), `Odznaka ${TIERS[b.tier].name}: ${b.badge.name}`))].filter(Boolean);
-    $('loot').replaceChildren(h('div.gain', h('span', { title: 'Doświadczenie' }, ic('star', 20), `+${r.xp}`), coins(r.coins, 20), r.chests.map(c => h('span', { html: chestSvg(c, 44), title: CHEST[c].name }))),
+      ...r.ach.slice(0, most).map(x => h('p', ic('crown', 18), `Osiągnięcie: ${x.name}`)), r.ach.length > most ? h('p', `i jeszcze ${r.ach.length - most}`) : null, ...r.badges.slice(0, low ? 1 : 2).map(b => h('p', h('span', { html: badgeSvg(`${b.badge.key}:${b.tier}`, 26) }), `Odznaka ${TIERS[b.tier].name}: ${b.badge.name}`))].filter(Boolean);
+    $('loot').replaceChildren(h('div.gain', h('span', { title: 'Doświadczenie' }, ic('star', 20), `+${r.xp}`), coins(r.coins, 20), r.chests.map(c => h('span', { html: chestSvg(c, 44), title: CHEST[c].name })), r.pay !== 1 ? h('span.lvl', payText({ pay: r.pay })) : null),
       h('div.prog', h('span', `Konto ${a.lv}`), bar(a.xp, a.need), h('span', `${HERO[r.hero].name} ${hp.lv}`), bar(hp.xp, hp.need)), extra.length ? h('div.extra', extra) : '');
   }
 }

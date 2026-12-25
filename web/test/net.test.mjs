@@ -37,7 +37,7 @@ for (const [mode, lag, guests] of [['ffa', 0.012, 3], ['team', 0.05, 2], ['waves
   H.s.begin(H.game); settle(0.4);
   for (const x of side) assert.ok(x.game.on, 'gość nie dostał startu');
   let worst = 0, sumErr = 0, nErr = 0, maxOwn = 0, alive = 0;
-  const steps = 60 * 220;
+  const steps = 60 * 420;
   for (let i = 0; i < steps && !H.game.over; i++) {
     now += 1 / 60; pump();
     side.forEach((x, k) => {
@@ -79,3 +79,11 @@ for (const [mode, lag, guests] of [['ffa', 0.012, 3], ['team', 0.05, 2], ['waves
   for (let i = 0; i < 120; i++) { H.s.step(1 / 60); H.game.events.length = 0; for (const b of H.game.brawlers) assert.ok(Number.isFinite(b.x + b.y + b.hp)); }
 }
 console.log('sesja, rewanż, rozłączenia, zepsute dane: OK');
+// poziom trudności ustawia gospodarz, a goście widzą go w pokoju i grają na nim
+{
+  const { side, H, settle } = room(2, 0.02, rng(9));
+  H.s.setDiff(3); settle(0.5); side.forEach(x => assert.equal(x.s.diff, 3));
+  H.s.begin(H.game); settle(0.4); assert.equal(H.game.diff, 3);
+  side[1].s.on('drop', { id: 0 }); wire.length = 0;
+}
+console.log('poziom trudności w pokoju ok');
