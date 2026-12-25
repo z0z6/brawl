@@ -15,7 +15,22 @@ android {
         versionName = "3.1"
     }
 
+    // Stały podpis: klucz przychodzi z sekretu GitHuba (patrz README). Bez niego Gradle użyje
+    // jednorazowego klucza debug, a taka wersja nie zaktualizuje już zainstalowanej gry.
+    val keystore: String? = System.getenv("ARENA_KEYSTORE")
+    if (!keystore.isNullOrEmpty()) {
+        signingConfigs.create("arena") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("ARENA_KEYSTORE_PASSWORD")
+            keyAlias = "arena"
+            keyPassword = System.getenv("ARENA_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("arena")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = false
         }

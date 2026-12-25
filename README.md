@@ -29,6 +29,12 @@ Gdy sieć (np. szkolna lub hotelowa) nie pozwala telefonom widzieć się nawzaje
 2. Zakładka **Actions** → **Build Android APK**. Uruchamia się po każdym pushu albo przyciskiem *Run workflow*.
 3. Pobierz artefakt **ArenaBrawl-debug-apk** i zainstaluj `app-debug.apk` na telefonie (Android 7 lub nowszy).
 
+### Stały podpis
+Android zaktualizuje grę bez kasowania kont tylko wtedy, gdy nowe APK ma ten sam podpis co stare. Klucz jest w sekrecie repozytorium, nie w kodzie:
+**Settings → Secrets and variables → Actions → New repository secret**, nazwa `ARENA_SIGNING_KEY`, wartość: cała zawartość pliku z kluczem.
+Trzymaj kopię tego pliku w bezpiecznym miejscu i nikomu go nie wysyłaj. Bez niego nie da się wydać aktualizacji.
+Gdy sekretu nie ma, APK też się zbuduje, ale z jednorazowym podpisem.
+
 ## Gra w przeglądarce
 Otwórz `app/src/main/assets/index.html`. To cała gra w jednym pliku, działa bez internetu.
 
