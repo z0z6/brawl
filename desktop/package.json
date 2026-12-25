@@ -1,0 +1,61 @@
+{
+  "name": "arena-brawl",
+  "productName": "Arena Brawl",
+  "version": "3.1.0",
+  "description": "Komiksowa gra zręcznościowa dla kolegów siedzących obok",
+  "author": "z0z6",
+  "private": true,
+  "main": "main.js",
+  "desktopName": "arena-brawl.desktop",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/lan.test.js",
+    "dist:linux": "electron-builder --linux AppImage --publish never",
+    "dist:win": "electron-builder --win portable --publish never"
+  },
+  "build": {
+    "appId": "pl.arenabrawl.desktop",
+    "publish": null,
+    "productName": "Arena Brawl",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lan.js",
+      "pack/icon.png",
+      {
+        "from": "../app/src/main/assets",
+        "to": "game",
+        "filter": [
+          "index.html"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "pl",
+      "en-US"
+    ],
+    "afterPack": "pack/afterPack.js",
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "icon": "pack/icon.png",
+      "executableName": "arena-brawl",
+      "syncDesktopName": true,
+      "artifactName": "ArenaBrawl-${version}.AppImage"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "pack/icon.png"
+    },
+    "portable": {
+      "artifactName": "ArenaBrawl-${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

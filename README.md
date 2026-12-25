@@ -35,6 +35,20 @@ Android zaktualizuje grę bez kasowania kont tylko wtedy, gdy nowe APK ma ten sa
 Trzymaj kopię tego pliku w bezpiecznym miejscu i nikomu go nie wysyłaj. Bez niego nie da się wydać aktualizacji.
 Gdy sekretu nie ma, APK też się zbuduje, ale z jednorazowym podpisem.
 
+## Windows i Linux
+Każda budowa w zakładce Actions daje też **ArenaBrawl-windows** (przenośny EXE, bez instalacji) i **ArenaBrawl-linux** (AppImage).
+- Komputer i telefony grają razem przez Wi-Fi: wystarczy ta sama sieć i ta sama wersja gry.
+- Windows przy pierwszym założeniu gry zapyta o zaporę. Trzeba zezwolić w sieciach prywatnych. SmartScreen może ostrzec przed nieznanym wydawcą, bo plik nie ma płatnego certyfikatu.
+- EXE trzyma konta w folderze `ArenaBrawl-dane` obok siebie. AppImage trzyma je w `~/.config/Arena Brawl`.
+- AppImage trzeba oznaczyć jako wykonywalny: `chmod +x ArenaBrawl-*.AppImage`.
+- F11 włącza pełny ekran.
+
+Kod jest w `desktop/`: `lan.js` mówi tym samym protokołem co `Hub.kt` i `WifiLan.kt`, więc zmiana jednego wymaga zmiany drugiego.
+
+    cd desktop
+    npm install
+    npm start
+
 ## Gra w przeglądarce
 Otwórz `app/src/main/assets/index.html`. To cała gra w jednym pliku, działa bez internetu.
 
