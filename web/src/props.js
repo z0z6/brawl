@@ -1,5 +1,5 @@
 // Modele broni i pocisków. Broń trzyma się prawej łapy: lufa biegnie wzdłuż +x, środek ma z = 19.
-import { C, TAU, blob, star, scallop, petal, move, Stack } from './paper.js';
+import { C, TAU, blob, star, scallop, petal, move, Stack, COMIC } from './paper.js';
 import { WEAPON } from './data.js';
 
 const Z = 19, Y = 17, H = 3;
@@ -58,7 +58,7 @@ const guns = {};
 export function gunGeometry(key) {
   if (!guns[key]) {
     const [kind, a, b] = (WEAPON[key] || WEAPON.tuba).gun, st = new Stack();
-    st.count = 400; GUNS[kind](st, a, b);
+    st.auto = COMIC; st.count = 400; GUNS[kind](st, a, b);
     guns[key] = st.geometry();
   }
   return guns[key];

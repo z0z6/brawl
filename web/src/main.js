@@ -57,6 +57,7 @@ function boot() {
   function exportFile() {
     const name = `arena-brawl-${p.name.normalize('NFD').replace(/[^\w-]/g, '') || 'konto'}.json`, text = store.exportText(p);
     if (window.AndroidApp) { window.__file = (k, ok) => { if (k === 'save') ui.note(ok ? 'Konto zapisane do pliku' : 'Nie udało się zapisać pliku.'); }; window.AndroidApp.saveFile(name, text); return; }
+    if (window.top !== window) { ui.note('Tu nie da się zapisać pliku. Zrobisz to w aplikacji.'); return; } // podgląd w ramce blokuje pobieranie
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     ui.note('Konto zapisane do pliku');
   }

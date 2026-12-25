@@ -9,6 +9,9 @@
     "balance": "node test/balance.mjs"
   },
   "devDependencies": {
+    "@fontsource/balsamiq-sans": "^5.3.1",
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/comic-neue": "^5.3.1",
     "@fontsource/dela-gothic-one": "^5.3.1",
     "@fontsource/grandstander": "^5.3.1",
     "esbuild": "^0.28.2",

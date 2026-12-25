@@ -1,7 +1,8 @@
 // Arena: podłoga, ściany, krzaki, otoczenie i kisiel. Wszystko powstaje z kodu przy starcie meczu.
 import * as THREE from 'three';
 import { WORLD } from './game.js';
-import { C, TAU, blob, star, scallop, petal, roundRect, move, Stack, rosette, paperMaterial } from './paper.js';
+import { C, TAU, blob, star, scallop, petal, roundRect, move, Stack, rosette, paperMaterial, COMIC } from './paper.js';
+import { comicFloor, comicWall, comicCity, comicTuft } from './comic.js';
 
 const MID = WORLD / 2;
 const rand = seed => () => { seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6D2B79F5 | 0; return ((seed ^ seed >>> 14) >>> 0) / 4294967296; };
@@ -19,6 +20,7 @@ function decal(st, pts, y, color, sh = 3) {
 }
 
 function floor(mat) {
+  if (COMIC) return solid(comicFloor(), mat, false);
   const st = new Stack(), r = rand(77);
   st.sheet([[-900, -900], [WORLD + 900, -900], [WORLD + 900, WORLD + 900], [-900, WORLD + 900]], -2, 2, C.ground);
   // wielka gwiazda na środku areny, ton w ton, żeby nie zagłuszać postaci
@@ -62,6 +64,7 @@ const TOPS = [
 ];
 
 function wall(w, i, mat) {
+  if (COMIC) return solid(comicWall(w, i), mat);
   const st = new Stack(), pal = STRIPES[i % 4], H = 5.4, W = w.r - w.l, D = w.b - w.t;
   pal.forEach((c, k) => {
     const g = [0, 2.5, 0.5, 3, 1, 4, 2][k], last = k === pal.length - 1, holes = [];
@@ -83,6 +86,7 @@ function wall(w, i, mat) {
 }
 
 function surroundings(mat) {
+  if (COMIC) return solid(comicCity(), mat);
   const group = new THREE.Group(), r = rand(5);
   const cols = ['#0a4a63', '#125f9e', C.cobalt, '#5a35d0', '#9a2fc4', C.cerise];
   const offs = [0, 34, 78, 134, 205, 290], tops = [24, 46, 70, 98, 130, 168];
@@ -146,6 +150,7 @@ export class World {
       tuft(['#14893c', C.leaf, C.lime, C.lemon]),
       tuft([C.leaf, C.lime, C.leaf, C.lime], [C.cream, C.cerise, C.pink, C.lemon, C.red]),
     ];
+    if (COMIC) this.tufts = [0, 1, 2].map(comicTuft);
     this.tuftShadow = new Stack().sheet(star(38, 5, 0.6), 6, 3, C.ink).sheet(star(26, 5, 0.6), 26, 3, C.ink);
     this.shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     this.kisiel = this.makeKisiel(shared.uTime);
@@ -175,6 +180,25 @@ export class World {
   }
 
   makeKisiel(uTime) {
+    const m = this.gooMesh(uTime);
+    if (!COMIC) return m;
+    const mt = m.material, i = mt.fragmentShader.indexOf('void main(){');
+    Object.assign(mt, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    mt.fragmentShader = mt.fragmentShader.slice(0, i) + `void main(){
+      float a = hgt(vW.xz), w = 5.+3.*n(vW.xz*.03);
+      vec3 c = a>.62 ? vec3(1.,.16,.3) : vec3(.86,.012,.1);
+      vec2 g = mat2(.7071,-.7071,.7071,.7071)*vW.xz/15.;
+      if(a<.5) c = mix(c, vec3(.5,0.,.12), step(length(fract(g)-.5), (.5-a)*1.15));
+      if(abs(a-.62)<.014) c = vec3(.01,.004,.02);
+      if(a>.86) c = vec3(1.,.93,.95);
+      if(vD < w+13. && vD > w+4. && n(vW.xz*.02+uTime*.2)>.42) c = vec3(1.,.93,.95);
+      if(vD < w) c = vec3(.01,.004,.02);
+      gl_FragColor = vec4(c,1.);
+    }`;
+    return m;
+  }
+
+  gooMesh(uTime) {
     const A = 200, K = 26, pos = [], idx = [];
     for (let k = 0; k <= K; k++) for (let a = 0; a <= A; a++) pos.push(a / A * TAU, k / K, 0);
     for (let k = 0; k < K; k++) for (let a = 0; a < A; a++) { const i = k * (A + 1) + a; idx.push(i, i + 1, i + A + 1, i + 1, i + A + 2, i + A + 1); }

@@ -2,14 +2,16 @@
 import * as THREE from 'three';
 import { MAXB } from './game.js';
 import { HERO, shotDef } from './data.js';
-import { C, TAU, star, scallop, blob, petal, Stack, paperMaterial } from './paper.js';
+import { C, TAU, star, scallop, blob, petal, Stack, paperMaterial, COMIC } from './paper.js';
 import { SHOTS, crateStack } from './props.js';
 
 const AIM = 1000; // tyle strzałek ma najdłuższa linia celowania
 const o = new THREE.Object3D(), col = new THREE.Color();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
 
-const flat = (opacity = 1, extra = {}) => new THREE.MeshBasicMaterial({ transparent: opacity < 1, opacity, side: THREE.DoubleSide, ...extra });
+const flat = (opacity = 1, extra = {}) => new THREE.MeshBasicMaterial({ transparent: opacity < 1, opacity, side: THREE.DoubleSide, ...extra,
+  // w komiksie alfa niesie numer obiektu, więc przezroczystości jej nie ruszają
+  ...(COMIC && opacity < 1 ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}) });
 
 export class Fx {
   constructor(scene) {
@@ -54,7 +56,7 @@ export class Fx {
     zg.sheet(zz, 0, 3, '#ffffff', { low: 1, flat: true });
     this.zaps = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(zg.geometry(), flat(0.95, { color: C.lemon, depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m; });
 
-    const w = new Stack(); w.sheet(scallop(1, 22, 0.09), 0, 0.02, '#ffffff', { holes: [scallop(0.8, 22, 0.09)], low: 1 });
+    const w = new Stack(); if (COMIC) w.sheet(star(1, 18, 0.8), 0, 0.02, '#ffffff', { holes: [star(0.82, 18, 0.72)], low: 1 }); else w.sheet(scallop(1, 22, 0.09), 0, 0.02, '#ffffff', { holes: [scallop(0.8, 22, 0.09)], low: 1 });
     this.waves = [0, 1, 2, 3].map(() => {
       const m = new THREE.Mesh(w.geometry(), flat(0.9, { depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m;
     });
@@ -103,7 +105,7 @@ export class Fx {
 
   shotMesh(kind) {
     if (this.shots[kind]) return this.shots[kind];
-    const st = new Stack(); (SHOTS[kind] || SHOTS.confetti)(st);
+    const st = new Stack(); st.auto = COMIC; (SHOTS[kind] || SHOTS.confetti)(st);
     const m = new THREE.InstancedMesh(st.geometry(), this.mat, 90);
     m.count = 0; m.castShadow = true; m.frustumCulled = false; this.scene.add(m);
     return (this.shots[kind] = m);

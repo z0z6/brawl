@@ -1,6 +1,11 @@
 // Papier: kolory, wycinanie kształtów, składanie arkuszy w stosy i materiał.
 import * as THREE from 'three';
 
+// Wariant komiksowy włącza się przy budowaniu (node build.mjs komiks).
+/* global __COMIC__ */
+export const COMIC = typeof __COMIC__ !== 'undefined' && __COMIC__;
+export const dots = { value: 6 }; // odstęp kropek rastra w pikselach
+
 export const C = {
   ground: '#12807e', groundLo: '#0d6b6b', groundHi: '#1d9690',
   cerise: '#e8175d', red: '#ff3b2f', orange: '#ff7a1a', marigold: '#ffb916', lemon: '#ffe04a',
@@ -62,16 +67,28 @@ export const move = (pts, x, z, rot = 0, s = 1) => pts.map(([a, b]) => {
 // ---------- stos arkuszy → jedna siatka ----------
 const col = new THREE.Color();
 export class Stack {
-  constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.height = 1; this.count = 0; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.q = []; this.pal = []; this.obj = 0; this.k = 0; this.auto = false; this.wait = []; this.height = 1; this.count = 0; }
+
+  // komiks: zbliżone odcienie zlewają się w jeden płaski kolor, a każdy kolor to osobna część do obrysowania
+  ink(color, part, near = 0.17) {
+    if (part !== undefined) { this.k = this.obj + part % 32 / 32; return color; }
+    col.set(color); const v = [col.r, col.g, col.b].map(x => Math.pow(x, 1 / 2.2));
+    let i = this.pal.findIndex(q => Math.hypot(q[0] - v[0], q[1] - v[1], q[2] - v[2]) < near);
+    if (i < 0) { i = this.pal.length; this.pal.push([...v, color]); }
+    this.k = this.obj + i % 32 / 32;
+    return this.pal[i][3];
+  }
 
   tri(a, b, c, n, ca, cb, cc, id) {
     this.p.push(...a, ...b, ...c); this.n.push(...n, ...n, ...n); this.c.push(...ca, ...cb, ...cc);
-    for (const v of [a, b, c]) this.l.push(v[1], id);
+    for (const v of [a, b, c]) { this.l.push(v[1], id); this.q.push(this.k); }
   }
 
   // Jeden arkusz: górna powierzchnia i brzeg. Brzeg jest jaśniejszy u góry i ciemny u dołu,
   // dzięki czemu warstwy odcinają się od siebie bez dodatkowych świateł.
-  sheet(contour, y, h, color, { holes = [], shade = 1, low = 0.5, flat = false, id = this.count++ } = {}) {
+  sheet(contour, y, h, color, { holes = [], shade = 1, low = 0.5, flat = false, part, id = this.count++ } = {}) {
+    if (this.auto && !flat && !holes.length) { this.queue({ contour, y, h, color, part }); return this; }
+    if (COMIC) { color = this.ink(color, flat ? 0 : part); shade = 1; low = 1; }
     const v2 = pts => pts.map(p => new THREE.Vector2(p[0], p[1]));
     const area = pts => THREE.ShapeUtils.area(v2(pts));
     const outer = area(contour) < 0 ? contour.slice().reverse() : contour;
@@ -79,7 +96,7 @@ export class Stack {
     const all = [outer, ...hs].flat();
     col.set(color);
     const top = [col.r * shade, col.g * shade, col.b * shade];
-    const edge = top.map(v => v + (1 - v) * 0.16);
+    const edge = COMIC ? top : top.map(v => v + (1 - v) * 0.16);
     const bot = top.map(v => v * low);
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v2(outer), hs.map(v2))) {
       const P = i => [all[i][0], y + h, all[i][1]];
@@ -95,12 +112,60 @@ export class Stack {
         const n0 = soft(en[i], en[(i + L - 1) % L]), n1 = soft(en[i], en[(i + 1) % L]);
         const A = [ax, y, az], B = [bx, y, bz], A2 = [ax, y + h, az], B2 = [bx, y + h, bz];
         this.p.push(...A, ...A2, ...B2, ...A, ...B2, ...B);
+        // w komiksie brzegi patrzą trochę w górę, więc schodki między arkuszami nie migoczą
+        if (COMIC) for (const m of [n0, n1]) m[1] = 0.45;
         this.n.push(...n0, ...n0, ...n1, ...n0, ...n1, ...n1);
         this.c.push(...bot, ...edge, ...edge, ...bot, ...edge, ...bot);
-        for (const v of [y, y + h, y + h, y, y + h, y]) this.l.push(v, id);
+        for (const v of [y, y + h, y + h, y, y + h, y]) { this.l.push(v, id); this.q.push(this.k); }
       }
     }
     this.height = Math.max(this.height, y + h);
+    return this;
+  }
+
+  // komiks: arkusze leżące jeden na drugim o tej samej liczbie punktów (uszy, rogi, lufy) łączą się w gładką bryłę
+  queue(s) {
+    const l = this.wait[this.wait.length - 1], mid = c => [c.reduce((t, p) => t + p[0], 0) / c.length, c.reduce((t, p) => t + p[1], 0) / c.length];
+    if (l) { const a = mid(l.contour), b = mid(s.contour); if (l.contour.length !== s.contour.length || Math.abs(l.y + l.h - s.y) > 1 || l.part !== s.part || Math.hypot(a[0] - b[0], a[1] - b[1]) > 9) this.flush(); }
+    this.wait.push(s);
+  }
+  flush() {
+    const w = this.wait; this.wait = [];
+    if (!w.length) return;
+    this.auto = false;
+    if (w.length < 2) this.sheet(w[0].contour, w[0].y, w[0].h, w[0].color, { part: w[0].part });
+    else this.loft(w.map(s => s.contour), w[0].y, (w[w.length - 1].y + w[w.length - 1].h - w[0].y) / w.length, i => w[i].color, { part: w[0].part });
+    this.auto = true;
+  }
+
+  // Gładka bryła rozpięta na konturach (tylko komiks). Kolejne kontury mają tyle samo punktów.
+  loft(rings, y, h, c, { part } = {}) {
+    if (this.wait.length) this.flush();
+    const n = rings[0].length, L = rings.length, mid = r => [r.reduce((s, p) => s + p[0], 0) / n, r.reduce((s, p) => s + p[1], 0) / n];
+    const row = (r, k, yy) => { const [mx, mz] = mid(r); return r.map(([x, z]) => [mx + (x - mx) * k, yy, mz + (z - mz) * k]); };
+    const top = y + L * h, last = rings[L - 1];
+    // [wiersz punktów, numer warstwy]: spód, środki warstw, zaokrąglony wierzch
+    const rows = [[row(rings[0], 0.84, y), 0], ...rings.map((r, i) => [row(r, 1, y + (i + 0.5) * h), i]), [row(last, 0.8, top + h * 0.05), L - 1], [row(last, 0.45, top + h * 0.42), L - 1], [row(last, 0.02, top + h * 0.55), L - 1]];
+    const P = rows.map(r => r[0]), N = P.map((r, j) => r.map((_, i) => {
+      const a = r[(i + 1) % n], b = r[(i + n - 1) % n], u = P[Math.min(P.length - 1, j + 1)][i], d = P[Math.max(0, j - 1)][i];
+      const t = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [u[0] - d[0], u[1] - d[1], u[2] - d[2]];
+      const m = [v[1] * t[2] - v[2] * t[1], v[2] * t[0] - v[0] * t[2], v[0] * t[1] - v[1] * t[0]], l = Math.hypot(...m) || 1;
+      return j >= P.length - 1 ? [0, 1, 0] : [m[0] / l, m[1] / l, m[2] / l];
+    }));
+    const mix = (a, b) => a.map((v, i) => (v + b[i]) / 2), id0 = this.count; this.count += L;
+    const out = P[1].reduce((s, p, i) => s + N[1][i][0] * (p[0] - mid(rings[0])[0]) + N[1][i][2] * (p[2] - mid(rings[0])[1]), 0) < 0 ? -1 : 1;
+    const quad = (A, B, C2, D, a, b, c2, d, layer) => {
+      col.set(this.ink(c(layer), part, 0.24)); const k = [col.r, col.g, col.b];
+      const vs = out > 0 ? [A, C2, B, B, C2, D] : [A, B, C2, B, D, C2], ns = out > 0 ? [a, c2, b, b, c2, d] : [a, b, c2, b, d, c2];
+      vs.forEach((v, i) => { this.p.push(...v); this.n.push(...ns[i].map(q => q * out)); this.c.push(...k); this.l.push(v[1], id0 + layer); this.q.push(this.k); });
+    };
+    for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < n; i++) {
+      const e = (i + 1) % n, l0 = rows[j][1], l1 = rows[j + 1][1], A = P[j][i], B = P[j][e], U = P[j + 1][i], V = P[j + 1][e], a = N[j][i], b = N[j][e], u = N[j + 1][i], v = N[j + 1][e];
+      if (l0 === l1) { quad(A, B, U, V, a, b, u, v, l0); continue; }
+      const M = mix(A, U), W = mix(B, V), m = mix(a, u), w = mix(b, v);
+      quad(A, B, M, W, a, b, m, w, l0); quad(M, W, U, V, m, w, u, v, l1);
+    }
+    this.height = Math.max(this.height, top);
     return this;
   }
 
@@ -109,7 +174,8 @@ export class Stack {
     const N = new THREE.Vector3(nx, ny, nz).normalize();
     const U = new THREE.Vector3(0, 1, 0).cross(N).normalize(), V = N.clone().cross(U);
     col.set(color);
-    const top = [col.r, col.g, col.b], bot = top.map(v => v * 0.55);
+    if (COMIC) this.ink(color, 20 + id % 11);
+    const top = [col.r, col.g, col.b], bot = COMIC ? top : top.map(v => v * 0.55);
     const at = (a, k) => [0, 1, 2].map(i => [cx, cy, cz][i] + (U.getComponent(i) * Math.cos(a) + V.getComponent(i) * Math.sin(a)) * r + N.getComponent(i) * k);
     const mid = [0, 1, 2].map(i => [cx, cy, cz][i] + N.getComponent(i) * h);
     for (let i = 0; i < n; i++) {
@@ -123,10 +189,12 @@ export class Stack {
   }
 
   geometry() {
+    if (this.wait.length) this.flush();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (COMIC) g.setAttribute('aPart', new THREE.Float32BufferAttribute(this.q, 1));
     g.setAttribute('aLayer', new THREE.Float32BufferAttribute(this.l, 2));
     return g;
   }
@@ -186,7 +254,7 @@ const BEND = /* glsl */`
   }`;
 
 const SWAY = /* glsl */`
-  uniform float uTime; uniform vec4 uWho[12];
+  uniform float uTime; uniform vec4 uWho[12]; ${COMIC ? 'uniform vec3 uPeek;' : ''}
   vec3 sway(vec3 w, float k){
     w.x += sin(uTime*1.6 + w.x*.02 + w.z*.03)*2.4*k;
     for(int i=0;i<12;i++){
@@ -194,13 +262,41 @@ const SWAY = /* glsl */`
       float f = uWho[i].z*smoothstep(75.,10.,q)*k;
       w.xz += d/max(q,1.)*f*26.; w.y -= f*10.;
     }
+    ${COMIC ? 'w.y *= mix(1., .22, smoothstep(135.,60.,distance(w.xz,uPeek.xy))*uPeek.z);' : ''}
     return w;
   }`;
+
+// Komiks: dwa płaskie tony, a między nimi kropki rastra. Do alfy trafia numer obiektu i części dla ink.js.
+function toon(s, kind) {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; flat varying float vPart; uniform float uObj;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPart = aPart + uObj;
+      #ifdef USE_INSTANCING
+        vPart += ${kind === 'bush' ? 'mod(float(gl_InstanceID),3.)*10./32.' : '2. + mod(float(gl_InstanceID),6.)'};
+      #endif`);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nflat varying float vPart; uniform float uDot;')
+    .replace(/float gr = [^;]*;\s*diffuseColor.rgb \*= [^;]*;/, '')
+    .replace(/if\(fract\(52[^;]*;/, '').replace(/if\(uGhost[^;]*;/, 'if(uGhost>0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35,.8,.95), .62);')
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n')
+    .replace(/(vec3 outgoingLight = [^;]*;)/, `$1
+      {
+        vec3 base = diffuseColor.rgb;
+        float k = dot(reflectedLight.directDiffuse, vec3(1.))/max(.001, dot(base, vec3(1.)));
+        vec2 q = mat2(.7071,-.7071,.7071,.7071)*gl_FragCoord.xy/uDot;
+        float shade = 1.-smoothstep(${kind === 'static' ? '.12,.4' : '.0,.4'},k), dd = length(fract(q)-.5);
+        float m = smoothstep(-.07,.07, shade*.78-dd);
+        outgoingLight = mix(base, base*vec3(.5,.4,.74)+vec3(.004,0.,.02), m);
+        ${kind === 'hero' ? `vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition));
+        outgoingLight = mix(outgoingLight, vec3(1.), step(.978, dot(normalize(vNormal), hv))*step(.4,k)*step(.06, dot(base,vec3(1.)))*.75);` : ''}
+      }`)
+    .replace('#include <dithering_fragment>', 'gl_FragColor.a = vPart;');
+}
 
 // kind: 'static' | 'hero' | 'bush'
 export function paperMaterial(kind = 'static', uniforms = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = { uGrain: { value: grain() }, ...uniforms };
+  const u = { uGrain: { value: COMIC ? null : grain() }, uDot: dots, uObj: { value: 0 }, ...uniforms };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
@@ -232,6 +328,7 @@ export function paperMaterial(kind = 'static', uniforms = {}) {
         diffuseColor.rgb *= .78 + .3*gr;`)
       .replace('#include <opaque_fragment>', `${kind === 'hero' ? 'outgoingLight = mix(outgoingLight, uTint.rgb, uTint.a); outgoingLight = mix(outgoingLight, vec3(1.), uFlash);' : ''}\n#include <opaque_fragment>`);
   };
+  if (COMIC) { const paper = m.onBeforeCompile; m.onBeforeCompile = s => { paper(s); toon(s, kind); }; }
   m.customProgramCacheKey = () => 'paper-' + kind;
   return m;
 }
