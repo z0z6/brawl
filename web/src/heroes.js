@@ -1,17 +1,17 @@
-// Zwierzaki złożone z poziomych arkuszy papieru. Przód postaci to +x. Broń jest osobną siatką (props.js).
+// Zwierzaki składane z konturów ułożonych piętrami; Stack łączy piętra w gładkie bryły. Przód postaci to +x. Broń jest osobną siatką (props.js).
 import * as THREE from 'three';
 import { HERO } from './data.js';
 import { gunGeometry } from './props.js';
-import { C, TAU, blob, star, scallop, petal, move, Stack, paperMaterial, bendDepthMaterial, COMIC } from './paper.js';
+import { C, TAU, blob, star, scallop, petal, move, Stack, toonMaterial, bendDepthMaterial } from './shapes.js';
 
 const T = 4.4; // grubość arkusza
 const mir = pts => pts.map(([x, z]) => [x, -z]).reverse();
 
 // kadłub: stos krążków o zadanym profilu; c(i) zwraca kolor warstwy
 function pile(st, y, radii, c, { cx = 0, sx = 1, sz = 1, fn = null, n = 30 } = {}) {
-  if (COMIC && radii.length > 2) { st.loft(radii.map((r, i) => blob(r * sx, r * sz, typeof cx === 'function' ? cx(i) : cx, 0, fn && (a => fn(a, i)), n)), y, T, c); return y + radii.length * T; }
+  if (radii.length > 2) { st.loft(radii.map((r, i) => blob(r * sx, r * sz, typeof cx === 'function' ? cx(i) : cx, 0, fn && (a => fn(a, i)), n)), y, T, c); return y + radii.length * T; }
   radii.forEach((r, i) => st.sheet(blob(r * sx, r * sz, typeof cx === 'function' ? cx(i) : cx, 0, fn && (a => fn(a, i)), n),
-    y + i * T, T, c(i), { shade: i % 2 ? 0.9 : 1 }));
+    y + i * T, T, c(i)));
   return y + radii.length * T;
 }
 const belt = (base, pal) => i => (i >= 2 && i - 2 < pal.length ? pal[i - 2] : base);
@@ -26,7 +26,7 @@ function eyes(st, x, y, z, r, { ring = null, look = 0.35, up = 0.75, pupil = C.i
     const g = at(3.6);
     st.disc(g[0], g[1] + r * 0.2, g[2] - r * 0.2, ...n, r * 0.18, 0.6, '#ffffff');
     // komiksowy bohater patrzy groźnie
-    if (COMIC) st.sheet(move([[-r * 0.34, -r * 1.1], [r * 0.34, -r * 1.1], [r * 0.34, r * 1.1], [-r * 0.34, r * 1.1]], x + r * 0.2, s * z, s * 0.42), y + r * 0.86, 3.6, C.ink, { part: 19 });
+    st.sheet(move([[-r * 0.34, -r * 1.1], [r * 0.34, -r * 1.1], [r * 0.34, r * 1.1], [-r * 0.34, r * 1.1]], x + r * 0.2, s * z, s * 0.42), y + r * 0.86, 3.6, C.ink, { part: 19 });
   }
 }
 
@@ -36,7 +36,7 @@ const build = {
   kogut(st) {
     feet(st, C.marigold, 7, 11);
     const tail = [C.cobalt, C.leaf, C.marigold, C.cerise, C.violet, C.sky];
-    tail.forEach((c, i) => { for (let k = -2; k <= 2; k++) st.sheet(petal(8, 40 + i * 2.4 - Math.abs(k) * 5, 7.5, Math.PI + k * (0.42 - i * 0.03), 0, 0, 1.6), T * (3 + i * 1.5), T, c, { shade: k % 2 ? 0.88 : 1 }); });
+    tail.forEach((c, i) => { for (let k = -2; k <= 2; k++) st.sheet(petal(8, 40 + i * 2.4 - Math.abs(k) * 5, 7.5, Math.PI + k * (0.42 - i * 0.03), 0, 0, 1.6), T * (3 + i * 1.5), T, c); });
     let y = pile(st, T, [19, 23, 25, 25, 24, 21], belt(C.red, [C.marigold, C.cream, C.leaf]));
     y = pile(st, y, [19, 22, 23, 23, 22, 19, 14], i => (i < 2 ? C.orange : C.cream), { cx: 4 });
     st.sheet([[22, -8], [43, 0], [22, 8]], y - T * 5, T, C.marigold).sheet([[22, -7], [38, 0], [22, 7]], y - T * 4, T, C.orange);
@@ -375,7 +375,7 @@ const cache = {};
 function heroGeometry(key) {
   if (!cache[key]) {
     const st = new Stack();
-    st.auto = COMIC; build[key](st);
+    st.auto = true; build[key](st);
     const geo = st.geometry();
     cache[key] = { geo, tall: st.height };
   }
@@ -395,7 +395,7 @@ export class HeroView {
       uObj: { value: 2 + (serial++ % 6) }, uTall: { value: tall }, uFlash: { value: 0 }, uGhost: { value: 0 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) },
     };
     this.tall = tall;
-    this.mesh = new THREE.Mesh(geo, paperMaterial('hero', this.u));
+    this.mesh = new THREE.Mesh(geo, toonMaterial('hero', this.u));
     this.mesh.customDepthMaterial = bendDepthMaterial(this.u);
     this.gun = new THREE.Mesh(gunGeometry(weapon), this.mesh.material);
     this.gun.customDepthMaterial = this.mesh.customDepthMaterial;
@@ -417,7 +417,7 @@ export class HeroView {
   push(x, z) { this.lvx += x; this.lvz += z; }
   squash(v) { this.sqv += v; }
 
-  // Sprężyny: stos papieru wychyla się, skręca i przygniata, a potem wraca do pionu.
+  // Sprężyny: postać wychyla się, skręca i przygniata, a potem wraca do pionu.
   sync(x, z, angle, dt, t) {
     if (dt <= 0) return;
     const m = this.mesh;

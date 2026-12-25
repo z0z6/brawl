@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { WORLD, MENU, MAXB } from './game.js';
 import { HERO, WEAPON, BOOST, RARITY } from './data.js';
-import { C, TAU, blob, scallop, petal, Stack, paperMaterial, COMIC } from './paper.js';
+import { C, Stack, toonMaterial } from './shapes.js';
 import { Ink } from './ink.js';
 import { comicStage } from './comic.js';
 import { HeroView } from './heroes.js';
@@ -19,7 +19,7 @@ function lights(scene) {
   const sun = new THREE.DirectionalLight('#fff1d6', 3.1);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -980, right: 980, top: 760, bottom: -760, near: 10, far: 2600 });
-  sun.shadow.bias = -0.0012; sun.shadow.normalBias = 1.2; sun.shadow.radius = COMIC ? 0.6 : 3;
+  sun.shadow.bias = -0.0012; sun.shadow.normalBias = 1.2; sun.shadow.radius = 0.6;
   scene.add(sun, sun.target, new THREE.HemisphereLight('#cfe8ff', '#7a4a8a', 1.55));
   return sun;
 }
@@ -28,8 +28,10 @@ export class View {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
-    this.r.setClearColor(COMIC ? '#2c2f7a' : '#5a35d0');
-    this.ink = COMIC ? new Ink(this.r) : null; this.impact = 0;
+    this.r.setClearColor('#2c2f7a');
+    this.ink = new Ink(this.r); this.impact = 0;
+    const gl = this.r.getContext();
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('Brak bufora potrzebnego do konturów');
     this.scale = 1; this.slow = 0; this.t = 0; this.shake = 0;
     this.shared = { uTime: { value: 0 }, uPeek: { value: new THREE.Vector3() }, uWho: { value: Array.from({ length: MAXB }, () => new THREE.Vector4()) } };
 
@@ -46,32 +48,16 @@ export class View {
 
   buildMenu() {
     const s = this.menu = new THREE.Scene();
-    s.background = new THREE.Color('#e8175d');
     const sun = lights(s); sun.position.set(-420, 700, 520); sun.target.position.set(0, 40, 0);
     Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420 }); sun.shadow.camera.updateProjectionMatrix();
-    const mat = paperMaterial('static');
+    const mat = toonMaterial('static');
     this.wheels = [];
-    if (COMIC) this.comicMenu(s, mat); else this.paperMenu(s, mat);
-    this.mcam = new THREE.PerspectiveCamera(28, 1, 20, 3000);
-    this.menuHeroes = {}; this.spin = 0;
-  }
-
-  comicMenu(s, mat) {
     s.background = new THREE.Color('#ffd21f');
     const st = comicStage(), put = (k, z) => { const m = new THREE.Mesh(st[k].geometry(), mat); m.rotation.x = Math.PI / 2; const g = new THREE.Group(); g.position.set(0, 85, z); g.add(m); s.add(g); this.wheels.push(g); };
     put('rays', -330); put('boom', -280); put('inner', -250);
     const p = this.pedestal = new THREE.Mesh(st.ped.geometry(), mat); p.receiveShadow = true; s.add(p);
-  }
-
-  // wielka obracająca się gwiazda za bohaterem
-  paperMenu(s, mat) {
-    const wheel = (z, fill, sh = true) => { const st = new Stack(); fill(st); const m = new THREE.Mesh(st.geometry(), mat); m.castShadow = m.receiveShadow = sh; m.rotation.x = Math.PI / 2; const g = new THREE.Group(); g.position.set(0, 85, z); g.add(m); s.add(g); this.wheels.push(g); };
-    wheel(-330, st => { for (let i = 0; i < 20; i++) st.sheet(petal(120, 900, 78, i / 20 * TAU, 0, 0, 0.8), i % 2 ? 0 : 8, 6, i % 2 ? '#c90f4c' : '#ff3f7f'); }, false);
-    wheel(-270, st => { st.sheet(scallop(262, 28, 0.07), 0, 8, C.ink); for (let i = 0; i < 14; i++) st.sheet(petal(80, 248, 30, i / 14 * TAU, 0, 0, 1.5), 8, 7, i % 2 ? C.marigold : C.lemon); });
-    wheel(-240, st => { for (let i = 0; i < 14; i++) st.sheet(petal(60, 214, 14, (i + 0.5) / 14 * TAU, 0, 0, 1.4), 0, 6, i % 2 ? C.leaf : C.lime); st.sheet(scallop(140, 18, 0.1), 6, 8, C.cobalt); st.sheet(scallop(118, 18, 0.1), 14, 7, C.sky); });
-    const ped = new Stack();
-    [[104, C.ink], [100, C.violet], [90, C.cobalt], [84, C.sky], [74, C.cream], [69, C.marigold], [60, C.orange]].forEach(([r, c], i) => ped.sheet(i % 2 ? blob(r * 1.12, r * 1.12, 0, 0, null, 48) : scallop(r * 1.12, 22, 0.05), -56 + i * 8, 8, c));
-    const pm = new THREE.Mesh(ped.geometry(), mat); pm.castShadow = pm.receiveShadow = true; s.add(pm); this.pedestal = pm;
+    this.mcam = new THREE.PerspectiveCamera(28, 1, 20, 3000);
+    this.menuHeroes = {}; this.spin = 0;
   }
 
   showHero(key, weapon = 'tuba') {
@@ -100,7 +86,7 @@ export class View {
     if (kind === 'h') { view = new HeroView(key, 'tuba'); view.gun.visible = false; obj = view.mesh; obj.rotation.y = -(Math.PI / 2 + 0.45); view.u.uSquash.value = 1; }
     else {
       // obok broni leży jej pocisk, bo to po nim najłatwiej ją rozpoznać
-      const mat = paperMaterial('static'), gun = new THREE.Mesh(gunGeometry(key), mat), st = new Stack(); st.auto = COMIC; SHOTS[item.shot](st);
+      const mat = toonMaterial('static'), gun = new THREE.Mesh(gunGeometry(key), mat), st = new Stack(); st.auto = true; SHOTS[item.shot](st);
       const g = st.geometry(); g.computeBoundingSphere();
       const shot = new THREE.Mesh(g, mat); shot.scale.setScalar(21 / g.boundingSphere.radius); shot.position.set(8, 16, 30); shot.rotation.y = 0.3;
       gun.position.set(-34, 0, -30); obj = new THREE.Group(); obj.add(gun, shot); obj.rotation.y = 0.5;
@@ -109,7 +95,7 @@ export class View {
     if (kind === 'h') { const bb = view.mesh.geometry; bb.computeBoundingBox(); const d = Math.max(view.tall * 3.5, Math.max(bb.boundingBox.max.z, bb.boundingBox.max.x * 0.95) * 5.4, 200); this.scam.position.set(0, view.tall * 0.62 + d * 0.5, d * 0.86); this.scam.lookAt(0, view.tall * 0.52, 0); }
     else { this.scam.position.set(0, 165, 165); this.scam.lookAt(2, 14, 0); }
     this.r.setViewport(0, 0, S / pr, S / pr); this.r.setScissor(0, 0, S / pr, S / pr); this.r.setScissorTest(true);
-    if (this.ink) { this.ink.u.uImpact.value = 0; this.ink.draw(this.studio, this.scam, S, S, 1.35); } else this.r.render(this.studio, this.scam);
+    this.ink.u.uImpact.value = 0; this.ink.draw(this.studio, this.scam, S, S, 1.35);
     this.r.setScissorTest(false); this.r.setViewport(0, 0, this.w, this.h);
     this.studio.remove(obj);
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
@@ -142,7 +128,7 @@ export class View {
   resize() {
     const w = innerWidth, h = innerHeight;
     this.w = w; this.h = h;
-    this.r.setPixelRatio(Math.min(COMIC ? Math.max(1.5, devicePixelRatio || 1) : devicePixelRatio || 1, 2) * this.scale);
+    this.r.setPixelRatio(Math.min(Math.max(1.5, devicePixelRatio || 1), 2) * this.scale);
     this.r.setSize(w, h, false);
     const a = w / h;
     this.cam.aspect = a; this.cam.updateProjectionMatrix();
@@ -158,7 +144,7 @@ export class View {
   adapt(ms) {
     this.slow = this.slow * 0.95 + ms * 0.05;
     this.cool = (this.cool || 0) - ms;
-    if (this.slow > 21 && this.scale > (COMIC ? 0.68 : 0.5) && this.cool <= 0) {
+    if (this.slow > 21 && this.scale > 0.5 && this.cool <= 0) {
       this.scale *= 0.85; this.cool = 1500; this.slow = 16; this.resize();
       if (this.scale < 0.62 && this.sun.shadow.mapSize.x > 1024) { this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     }
@@ -173,7 +159,7 @@ export class View {
       let v = b && this.heroes[b.id];
       if (b && e.type !== 'kill' && (!v || v.key !== b.hero || v.size !== b.scale)) v = this.cast(b);
       const c = b && HERO[b.hero].color;
-      if (COMIC) this.shout(e, p, hud, at(e));
+      this.shout(e, p, hud, at(e));
       switch (e.type) {
         case 'shoot':
           v.push(-Math.cos(e.angle) * 150, -Math.sin(e.angle) * 150); v.squash(-2.6);
@@ -277,7 +263,7 @@ export class View {
       h.sync(b.x, b.y, b.angle, dt, t);
       if (h.boom < 0) h.mesh.visible = seen;
       h.pop = Math.max(0, h.pop - dt * 7);
-      if (h.boom < 0) h.u.uFlash.value = Math.max(h.pop * (COMIC ? 0.38 : 0.6), b.safe > 0 ? 0.25 + 0.2 * Math.sin(t * 14) : 0);
+      if (h.boom < 0) h.u.uFlash.value = Math.max(h.pop * 0.38, b.safe > 0 ? 0.25 + 0.2 * Math.sin(t * 14) : 0);
       h.u.uGhost.value = b.alive && b.hidden && seen && b.team === p.team ? 0.9 : 0;
       // zabarwienie: szał, płomień, sklejenie
       const tint = h.u.uTint.value;
@@ -321,12 +307,10 @@ export class View {
     this.draw(this.menu, this.mcam, dt);
   }
 
-  setLook(i) { const l = this.ink.set(i); this.thumbs.clear(); return l; }
   draw(scene, cam, dt) {
-    if (!this.ink) { this.r.render(scene, cam); return; }
     const pr = this.r.getPixelRatio(), u = this.ink.u;
     this.impact = Math.max(0, this.impact - dt * 3.2);
-    u.uTime.value = this.t % 600; u.uImpact.value = this.impact; u.uSeed.value = Math.floor(this.t * 14) % 9;
+    u.uImpact.value = this.impact; u.uSeed.value = Math.floor(this.t * 14) % 9;
     this.ink.draw(scene, cam, this.w * pr, this.h * pr, pr * Math.max(0.8, Math.min(1.25, this.h / 620)));
   }
 

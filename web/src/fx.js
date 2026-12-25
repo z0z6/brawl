@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MAXB } from './game.js';
 import { HERO, shotDef } from './data.js';
-import { C, TAU, star, scallop, blob, petal, Stack, paperMaterial, COMIC } from './paper.js';
+import { C, TAU, star, scallop, blob, petal, Stack, toonMaterial } from './shapes.js';
 import { SHOTS, crateStack } from './props.js';
 
 const AIM = 1000; // tyle strzałek ma najdłuższa linia celowania
@@ -10,18 +10,18 @@ const o = new THREE.Object3D(), col = new THREE.Color();
 const hide = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const flat = (opacity = 1, extra = {}) => new THREE.MeshBasicMaterial({ transparent: opacity < 1, opacity, side: THREE.DoubleSide, ...extra,
-  // w komiksie alfa niesie numer obiektu, więc przezroczystości jej nie ruszają
-  ...(COMIC && opacity < 1 ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}) });
+  // alfa niesie numer obiektu, więc przezroczystości jej nie ruszają
+  ...(opacity < 1 ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}) });
 
 export class Fx {
   constructor(scene) {
     this.scene = scene;
-    const mat = this.mat = paperMaterial('static');
+    const mat = this.mat = toonMaterial('static');
 
     // siatka pocisku powstaje dopiero, gdy ktoś pierwszy raz strzeli z takiej broni
     this.shots = {};
 
-    // smugi: papierowe serpentyny za pociskiem
+    // smugi za pociskiem
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -7, 0, 0, 7, -74, 0, 0], 3));
     this.trails = new THREE.InstancedMesh(tg, flat(0.75, { depthWrite: false }), 220);
@@ -45,24 +45,24 @@ export class Fx {
     this.crates = new THREE.InstancedMesh(crateStack().geometry(), mat, 12);
     this.crates.count = 0; this.crates.castShadow = true; this.crates.frustumCulled = false; scene.add(this.crates);
 
-    // tarcze: papierowa korona krążąca wokół postaci
+    // tarcze: korona krążąca wokół postaci
     const sh = new Stack();
     for (let i = 0; i < 8; i++) sh.sheet(petal(38, 60, 11, i / 8 * TAU, 0, 0, 0.8), 0, 3, i % 2 ? C.sky : C.cobalt);
     this.shields = new THREE.InstancedMesh(sh.geometry(), mat, MAXB);
     this.shields.count = 0; this.shields.castShadow = true; this.shields.frustumCulled = false; scene.add(this.shields);
 
-    // iskry: zygzak z papieru między dwoma punktami
+    // iskry: zygzak między dwoma punktami
     const zg = new Stack(), zz = []; for (let i = 0; i <= 8; i++) zz.push([i / 8, (i % 2 ? 1 : -1) * (i % 8 ? 7 : 0) - 2]); for (let i = 8; i >= 0; i--) zz.push([i / 8, (i % 2 ? 1 : -1) * (i % 8 ? 7 : 0) + 2]);
-    zg.sheet(zz, 0, 3, '#ffffff', { low: 1, flat: true });
+    zg.sheet(zz, 0, 3, '#ffffff', { flat: true });
     this.zaps = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(zg.geometry(), flat(0.95, { color: C.lemon, depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m; });
 
-    const w = new Stack(); if (COMIC) w.sheet(star(1, 18, 0.8), 0, 0.02, '#ffffff', { holes: [star(0.82, 18, 0.72)], low: 1 }); else w.sheet(scallop(1, 22, 0.09), 0, 0.02, '#ffffff', { holes: [scallop(0.8, 22, 0.09)], low: 1 });
+    const w = new Stack(); w.sheet(star(1, 18, 0.8), 0, 0.02, '#ffffff', { holes: [star(0.82, 18, 0.72)] });
     this.waves = [0, 1, 2, 3].map(() => {
       const m = new THREE.Mesh(w.geometry(), flat(0.9, { depthWrite: false })); m.visible = false; m.t = 1; scene.add(m); return m;
     });
 
     const a = new Stack();
-    for (let x = 34; x < AIM; x += 30) a.sheet([[x, -7], [x + 18, 0], [x, 7], [x + 6, 0]], 0, 0.5, '#ffffff', { low: 1 });
+    for (let x = 34; x < AIM; x += 30) a.sheet([[x, -7], [x + 18, 0], [x, 7], [x + 6, 0]], 0, 0.5, '#ffffff');
     this.aim = new THREE.Group();
     this.aimGeo = a.geometry();
     this.lanes = [-1, 0, 1].map(i => {
@@ -71,7 +71,7 @@ export class Fx {
     this.aim.visible = false; scene.add(this.aim);
 
     const r = new Stack();
-    r.sheet(scallop(41, 18, 0.1), 0, 1.6, C.lemon, { holes: [blob(33, 33, 0, 0, null, 30)], low: 1 });
+    r.sheet(scallop(41, 18, 0.1), 0, 1.6, C.lemon, { holes: [blob(33, 33, 0, 0, null, 30)] });
     this.ring = new THREE.Mesh(r.geometry(), flat(1, { vertexColors: true })); scene.add(this.ring);
   }
 
@@ -105,7 +105,7 @@ export class Fx {
 
   shotMesh(kind) {
     if (this.shots[kind]) return this.shots[kind];
-    const st = new Stack(); st.auto = COMIC; (SHOTS[kind] || SHOTS.confetti)(st);
+    const st = new Stack(); st.auto = true; (SHOTS[kind] || SHOTS.confetti)(st);
     const m = new THREE.InstancedMesh(st.geometry(), this.mat, 90);
     m.count = 0; m.castShadow = true; m.frustumCulled = false; this.scene.add(m);
     return (this.shots[kind] = m);

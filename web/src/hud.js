@@ -2,7 +2,6 @@
 import { MENU, PLAY, WORLD, MAXB } from './game.js';
 import { HERO, BOOST, MODES, WAVES, TEAM_GOAL, TEAM_TIME } from './data.js';
 import { icon, badgeSvg } from './icons.js';
-import { COMIC } from './paper.js';
 
 const $ = id => document.getElementById(id);
 export const pl = (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10; return n === 1 ? one : b >= 2 && b <= 4 && (a < 12 || a > 14) ? few : many; };
@@ -18,8 +17,8 @@ export class Hud {
       return { el: d, name: d.querySelector('span'), badge: d.querySelector('.bd'), fill: d.querySelector('u'), sh: d.querySelector('q'), mag: d.querySelector('s'), pips: [], txt: '', w: -1, q: -1, on: null, cls: '', bcode: '' };
     });
     this.nums = Array.from({ length: 18 }, () => { const d = document.createElement('div'); d.className = 'num'; $('bars').append(d); return { el: d, t: 1 }; });
-    this.pows = COMIC ? Array.from({ length: 7 }, () => { const d = document.createElement('div'); d.className = 'pow'; $('bars').append(d); return { el: d, t: 9 }; }) : [];
-    this.bubble = { el: document.createElement('div'), t: 9 }; this.bubble.el.className = 'say'; if (COMIC) $('bars').append(this.bubble.el);
+    this.pows = Array.from({ length: 7 }, () => { const d = document.createElement('div'); d.className = 'pow'; $('bars').append(d); return { el: d, t: 9 }; });
+    this.bubble = { el: document.createElement('div'), t: 9 }; this.bubble.el.className = 'say'; $('bars').append(this.bubble.el);
     this.last = {}; this.chips = new Map(); this.toastT = 0;
   }
 

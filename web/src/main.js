@@ -1,4 +1,5 @@
 import './style.css';
+import './komiks.css';
 import { Game, MENU, PLAY, WON, LOST, DRAW } from './game.js';
 import { HEROES, HERO, MODES, WAVES } from './data.js';
 import * as P from './profile.js';

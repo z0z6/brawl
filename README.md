@@ -1,7 +1,7 @@
 # Arena Brawl
 
-Darmowa gra zręcznościowa offline w papierowym świecie: 24 zwierzaki, 28 broni, konta graczy i gra ze znajomymi, którzy siedzą obok, bez żadnego serwera.
-Świat i postacie są złożone ze stosów kolorowego papieru, z motywami w stylu ludowej wycinanki.
+Darmowa gra zręcznościowa offline w stylu komiksu: 24 zwierzaki, 28 broni, konta graczy i gra ze znajomymi, którzy siedzą obok, bez żadnego serwera.
+Wygląda jak europejski album: czysta kreska, spokojne kolory, dymki i napisy „ŁUBUDU!”. Akcja toczy się na miejskim placu, a wszystko, łącznie z postaciami i dźwiękiem, powstaje w kodzie.
 
 ## Co jest w grze
 - **Trzy tryby**, samemu lub ze znajomymi: *Ostatni na arenie* (każdy na każdego), *Drużyny* (do 20 pokonanych) i *Fale* (współpraca, 10 fal, dwóch bossów).
@@ -52,10 +52,12 @@ Otwórz `app/src/main/assets/index.html`. To cała gra w jednym pliku, działa b
 | `ui.js` | ekrany poza areną |
 | `heroes.js`, `props.js` | modele postaci, broni i pocisków oraz ich animacja |
 | `world.js` | podłoga, ściany, krzaki, otoczenie, kisiel |
-| `paper.js`, `icons.js` | kolory (`C`), wycinanie kształtów, materiał papieru; znaki i odznaki |
+| `comic.js`, `ink.js` | miejski plac i scena w menu; kontury i przygaszenie barw |
+| `shapes.js`, `icons.js` | kolory (`C`), kształty, bryły i cieniowanie; znaki i odznaki |
 | `fx.js` | pociski, konfetti, gwiazdki, skrzynki, tarcze, linia celowania |
 | `view.js` | kamera, światło, menu 3D, miniatury |
-| `hud.js`, `style.css`, `index.html` | napisy, paski, układ ekranów |
+| `hud.js`, `index.html` | napisy, paski, dymki, szkielet strony |
+| `style.css`, `komiks.css` | układ ekranów; komiksowa oprawa |
 | `audio.js` | dźwięki i muzyka z syntezatora |
 
 | Plik w `app/src/main/java/pl/arenabrawl` | Zawartość |

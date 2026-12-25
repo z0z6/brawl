@@ -32,7 +32,7 @@ class MainActivity : Activity() {
             window.attributes = attrs
         }
         web = WebView(this)
-        web.setBackgroundColor(Color.rgb(232, 23, 93))
+        web.setBackgroundColor(Color.rgb(243, 207, 107))
         web.overScrollMode = View.OVER_SCROLL_NEVER
         web.isHapticFeedbackEnabled = false
         web.setOnLongClickListener { true }

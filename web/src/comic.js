@@ -1,7 +1,6 @@
-// Świat w stylu komiksu: miejski plac zamiast papierowej łąki. Zastępuje części world.js i menu.
-import * as THREE from 'three';
+// Miejski plac: podłoga, zabudowa, żywopłoty i scena w menu.
 import { WORLD } from './game.js';
-import { C, TAU, blob, star, petal, scallop, roundRect, move, Stack } from './paper.js';
+import { TAU, blob, star, petal, scallop, move, Stack } from './shapes.js';
 
 const MID = WORLD / 2, INK = '#120c1c';
 const rand = seed => () => { seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6D2B79F5 | 0; return ((seed ^ seed >>> 14) >>> 0) / 4294967296; };
@@ -134,4 +133,3 @@ export function comicStage() {
   for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; for (const y of [-44, -31]) { const q = a + (y > -40 ? 0.157 : 0); ped.sheet(move(box(-2, -14, 2, 14), Math.cos(q) * 105, Math.sin(q) * 105, q), y, 9, '#ff7a52'); } }
   return { rays, boom, inner, ped };
 }
-void C; void roundRect; void THREE;
