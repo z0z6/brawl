@@ -13,7 +13,7 @@ const get = ext => r.outputFiles.find(f => f.path.endsWith(ext)).text;
 const js = get('.js').replace(/<\/script/gi, '<\\/script');
 let html = readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => get('.css')).replace('/*JS*/', () => js);
 if (comic) html = html.replace('<title>Arena Brawl</title>', '<title>Arena Brawl: styl komiksowy</title>')
-  .replace(/(<meta name="claude:search" content=")[^"]*/, '$1Grywalny podgląd Arena Brawl w stylu komiksowym: papierowa gra zręcznościowa przerysowana na gruby tusz, płaskie kolory, kropki rastra i napisy BUM. Wybierasz jednego ze zwierzaków i walczysz na miejskim placu z botami w trzech trybach. Comic book style top-down brawler, cel shading, halftone, battle royale.')
+  .replace(/(<meta name="claude:search" content=")[^"]*/, '$1Grywalny podgląd Arena Brawl w stylu komiksowym: papierowa gra zręcznościowa przerysowana na gruby tusz, płaskie kolory i napisy BUM. Przycisk Styl przełącza sześć odmian: klasyk, noir, manga, stary druk, neon i czysta kreska. Wybierasz jednego ze zwierzaków i walczysz na miejskim placu z botami w trzech trybach. Comic book style top-down brawler, cel shading, halftone, battle royale.')
   .replace('content="#e8175d"', 'content="#ffd21f"');
 mkdirSync(out, { recursive: true });
 writeFileSync(new URL('index.html', out), html);

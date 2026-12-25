@@ -4,6 +4,8 @@ import * as THREE from 'three';
 // Wariant komiksowy włącza się przy budowaniu (node build.mjs komiks).
 /* global __COMIC__ */
 export const COMIC = typeof __COMIC__ !== 'undefined' && __COMIC__;
+export const shadeMode = { value: 0 }; // 0 = kropki, 1 = płaski cień z ostrą krawędzią
+export const shadeTint = { value: new THREE.Vector3(0.5, 0.4, 0.74) };
 export const dots = { value: 6 }; // odstęp kropek rastra w pikselach
 
 export const C = {
@@ -275,7 +277,7 @@ function toon(s, kind) {
         vPart += ${kind === 'bush' ? 'mod(float(gl_InstanceID),3.)*10./32.' : '2. + mod(float(gl_InstanceID),6.)'};
       #endif`);
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', '#include <common>\nflat varying float vPart; uniform float uDot;')
+    .replace('#include <common>', '#include <common>\nflat varying float vPart; uniform float uDot, uMode; uniform vec3 uShadeTint;')
     .replace(/float gr = [^;]*;\s*diffuseColor.rgb \*= [^;]*;/, '')
     .replace(/if\(fract\(52[^;]*;/, '').replace(/if\(uGhost[^;]*;/, 'if(uGhost>0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35,.8,.95), .62);')
     .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n')
@@ -286,7 +288,8 @@ function toon(s, kind) {
         vec2 q = mat2(.7071,-.7071,.7071,.7071)*gl_FragCoord.xy/uDot;
         float shade = 1.-smoothstep(${kind === 'static' ? '.12,.4' : '.0,.4'},k), dd = length(fract(q)-.5);
         float m = smoothstep(-.07,.07, shade*.78-dd);
-        outgoingLight = mix(base, base*vec3(.5,.4,.74)+vec3(.004,0.,.02), m);
+        if(uMode > .5) m = 1.-smoothstep(.2,.26,k);
+        outgoingLight = mix(base, base*uShadeTint+vec3(.004,0.,.02), m);
         ${kind === 'hero' ? `vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition));
         outgoingLight = mix(outgoingLight, vec3(1.), step(.978, dot(normalize(vNormal), hv))*step(.4,k)*step(.06, dot(base,vec3(1.)))*.75);` : ''}
       }`)
@@ -296,7 +299,7 @@ function toon(s, kind) {
 // kind: 'static' | 'hero' | 'bush'
 export function paperMaterial(kind = 'static', uniforms = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = { uGrain: { value: COMIC ? null : grain() }, uDot: dots, uObj: { value: 0 }, ...uniforms };
+  const u = { uGrain: { value: COMIC ? null : grain() }, uDot: dots, uMode: shadeMode, uShadeTint: shadeTint, uObj: { value: 0 }, ...uniforms };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader

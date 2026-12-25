@@ -321,11 +321,12 @@ export class View {
     this.draw(this.menu, this.mcam, dt);
   }
 
+  setLook(i) { const l = this.ink.set(i); this.thumbs.clear(); return l; }
   draw(scene, cam, dt) {
     if (!this.ink) { this.r.render(scene, cam); return; }
     const pr = this.r.getPixelRatio(), u = this.ink.u;
     this.impact = Math.max(0, this.impact - dt * 3.2);
-    u.uImpact.value = this.impact; u.uSeed.value = Math.floor(this.t * 14) % 9;
+    u.uTime.value = this.t % 600; u.uImpact.value = this.impact; u.uSeed.value = Math.floor(this.t * 14) % 9;
     this.ink.draw(scene, cam, this.w * pr, this.h * pr, pr * Math.max(0.8, Math.min(1.25, this.h / 620)));
   }
 
