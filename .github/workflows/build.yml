@@ -35,8 +35,29 @@ jobs:
       - name: Test phone-to-phone connection code
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Prepare signing key
+        env:
+          SIGNING_KEY: ${{ secrets.ARENA_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::warning::Brak sekretu ARENA_SIGNING_KEY. APK dostanie jednorazowy podpis i nie zaktualizuje zainstalowanej gry."
+            exit 0
+          fi
+          KEY=$(printf %s "$SIGNING_KEY" | tr -d '[:space:]')
+          export PASS="${KEY%%:*}"
+          echo "::add-mask::$PASS"
+          printf %s "${KEY#*:}" | base64 -d > "$RUNNER_TEMP/arena.p12" || { echo "::error::Sekret ARENA_SIGNING_KEY jest niepelny. Wklej cala zawartosc pliku."; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/arena.p12" -storepass:env PASS -alias arena > /dev/null || { echo "::error::Sekret ARENA_SIGNING_KEY nie pasuje. Wklej cala zawartosc pliku."; exit 1; }
+          echo "ARENA_KEYSTORE=$RUNNER_TEMP/arena.p12" >> "$GITHUB_ENV"
+          echo "ARENA_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Show APK signature
+        run: |
+          TOOL=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$TOOL" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "certificate (DN|SHA-256)"
 
       - uses: actions/upload-artifact@v4
         with:
