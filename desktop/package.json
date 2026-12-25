@@ -24,7 +24,7 @@
       "main.js",
       "preload.js",
       "lan.js",
-      "build/icon.png",
+      "pack/icon.png",
       {
         "from": "../app/src/main/assets",
         "to": "game",
@@ -37,18 +37,18 @@
       "pl",
       "en-US"
     ],
-    "afterPack": "build/afterPack.js",
+    "afterPack": "pack/afterPack.js",
     "linux": {
       "target": "AppImage",
       "category": "Game",
-      "icon": "build/icon.png",
+      "icon": "pack/icon.png",
       "executableName": "arena-brawl",
       "syncDesktopName": true,
       "artifactName": "ArenaBrawl-${version}.AppImage"
     },
     "win": {
       "target": "portable",
-      "icon": "build/icon.png"
+      "icon": "pack/icon.png"
     },
     "portable": {
       "artifactName": "ArenaBrawl-${version}-portable.exe"

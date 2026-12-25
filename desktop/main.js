@@ -23,7 +23,7 @@ function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     width: 1280, height: 760, minWidth: 640, minHeight: 360, show: false, backgroundColor: '#f3cf6b', title: 'Arena Brawl',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'pack', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false },
   });
   win.once('ready-to-show', () => win.show());
