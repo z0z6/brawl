@@ -1,11 +1,12 @@
 {
   "name": "arena-brawl-web",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/logic.test.mjs"
+    "test": "node test/logic.test.mjs && node test/profile.test.mjs && node test/net.test.mjs",
+    "balance": "node test/balance.mjs"
   },
   "devDependencies": {
     "@fontsource/dela-gothic-one": "^5.3.1",

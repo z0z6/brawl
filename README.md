@@ -1,7 +1,28 @@
 # Arena Brawl
 
-Darmowa gra zręcznościowa offline: Ty kontra 6 botów, wygrywa ostatni na arenie.
+Darmowa gra zręcznościowa offline w papierowym świecie: 24 zwierzaki, 28 broni, konta graczy i gra ze znajomymi, którzy siedzą obok, bez żadnego serwera.
 Świat i postacie są złożone ze stosów kolorowego papieru, z motywami w stylu ludowej wycinanki.
+
+## Co jest w grze
+- **Trzy tryby**, samemu lub ze znajomymi: *Ostatni na arenie* (każdy na każdego), *Drużyny* (do 20 pokonanych) i *Fale* (współpraca, 10 fal, dwóch bossów).
+- **24 postacie** z własnym życiem, szybkością, ulubioną bronią i jedną z 12 supermocy. Siedem jest od razu, resztę zdobywa się za ścinki lub ze skrzynek.
+- **28 broni** w czterech rzadkościach: odbijające się, naprowadzane, wybuchające, pułapki, bumerang i inne. Każda ma 5 poziomów.
+- **28 perków** (do trzech naraz, 5 poziomów) i **skrzynki na arenie** z jedną z 13 niespodzianek.
+- **Rozwój**: poziom konta, poziom każdej postaci i punkty na życie, atak, szybkość i super.
+- **Skrzynki z nagrodami**, 37 osiągnięć i 12 odznak w czterech stopniach. Ścinki zarabia się tylko graniem.
+- **Konta i zapis**: kilka kont na urządzeniu, zapis automatyczny, trzy zapisy ręczne na konto, dokończenie przerwanego meczu, przenoszenie konta plikiem.
+
+## Gra ze znajomymi
+Jedna osoba wybiera **Ze znajomymi → Załóż grę**, reszta **Dołącz**. Telefon gospodarza liczy grę, więc nie potrzeba serwera ani internetu.
+
+| Połączenie | Kiedy | Uwagi |
+| --- | --- | --- |
+| Wi-Fi | wszyscy w jednej sieci albo na hotspocie jednego telefonu | do 8 osób, najpłynniej |
+| Wi-Fi Direct | nie ma routera | do 8 osób, zależnie od telefonu; gospodarz akceptuje połączenie |
+| Bluetooth | nie ma Wi-Fi | do 5 osób, bez parowania |
+
+Gdy sieć (np. szkolna lub hotelowa) nie pozwala telefonom widzieć się nawzajem, użyjcie hotspotu albo Wi-Fi Direct.
+*Równe szanse* w pokoju wyłącza poziomy, więc nowy gracz ma te same liczby co stary. W przeglądarce grę sieciową można wypróbować w dwóch oknach obok siebie.
 
 ## APK z GitHuba
 1. Wrzuć pliki do repozytorium, razem z ukrytym folderem `.github/`.
@@ -17,25 +38,39 @@ Otwórz `app/src/main/assets/index.html`. To cała gra w jednym pliku, działa b
 | Ruch | lewa połowa ekranu | WASD lub strzałki |
 | Strzał | prawa połowa: przeciągnij i puść, stuknięcie = auto-celowanie | mysz |
 | Super | okrągły przycisk | spacja lub prawy przycisk myszy |
+| Pauza | przycisk w rogu | Esc |
 | Dźwięk | przycisk w rogu | M |
 
 ## Co gdzie jest
 | Plik w `web/src` | Zawartość |
 | --- | --- |
-| `game.js` | zasady i liczby: HP, obrażenia, boty, strefa. Nic tu nie rysuje |
-| `heroes.js` | siedem postaci i ich animacja |
+| `data.js` | **katalog gry**: postacie, bronie, perki, supermoce, skrzynki, osiągnięcia, odznaki. Tu się dodaje i przestraja |
+| `game.js` | zasady: ruch, trafienia, boty, tryby. Nic tu nie rysuje |
+| `profile.js` | konta, nagrody, rozwój, zapis i odczyt |
+| `net.js` | pokój i synchronizacja gry sieciowej |
+| `link.js` | łącza: Android albo drugie okno przeglądarki |
+| `ui.js` | ekrany poza areną |
+| `heroes.js`, `props.js` | modele postaci, broni i pocisków oraz ich animacja |
 | `world.js` | podłoga, ściany, krzaki, otoczenie, kisiel |
-| `paper.js` | kolory (`C`), wycinanie kształtów, materiał papieru |
-| `fx.js` | pociski, konfetti, gwiazdki mocy, linia celowania |
-| `view.js` | kamera, światło, menu 3D |
-| `hud.js`, `style.css`, `index.html` | napisy, paski, ekrany |
+| `paper.js`, `icons.js` | kolory (`C`), wycinanie kształtów, materiał papieru; znaki i odznaki |
+| `fx.js` | pociski, konfetti, gwiazdki, skrzynki, tarcze, linia celowania |
+| `view.js` | kamera, światło, menu 3D, miniatury |
+| `hud.js`, `style.css`, `index.html` | napisy, paski, układ ekranów |
 | `audio.js` | dźwięki i muzyka z syntezatora |
+
+| Plik w `app/src/main/java/pl/arenabrawl` | Zawartość |
+| --- | --- |
+| `Hub.kt` | wymiana wiadomości między telefonami |
+| `WifiLan.kt`, `DirectLan.kt`, `BluetoothLan.kt` | trzy sposoby łączenia |
+| `LanBridge.kt`, `AppBridge.kt` | łącznik z grą: sieć, zgody, pliki zapisu |
+| `Game.kt`, `GameView.kt` | pierwsza wersja gry w Kotlinie, nieużywana |
 
 Po zmianie w `web/src`:
 
     cd web
     npm ci
-    npm test        # 200 meczów bez grafiki
+    npm test        # mecze bez grafiki, konta, gra sieciowa z opóźnieniem
+    npm run balance # turniej botów: kto wygrywa za często
     npm run build   # składa app/src/main/assets/index.html
 
 GitHub Actions robi te kroki sam.
