@@ -1,5 +1,5 @@
 // Modele broni i pocisków. Broń trzyma się prawej łapy: lufa biegnie wzdłuż +x, środek ma z = 19.
-import { C, TAU, blob, star, scallop, petal, move, Stack } from './paper.js';
+import { C, TAU, blob, star, scallop, petal, move, Stack } from './shapes.js';
 import { WEAPON } from './data.js';
 
 const Z = 19, Y = 17, H = 3;
@@ -58,7 +58,7 @@ const guns = {};
 export function gunGeometry(key) {
   if (!guns[key]) {
     const [kind, a, b] = (WEAPON[key] || WEAPON.tuba).gun, st = new Stack();
-    st.count = 400; GUNS[kind](st, a, b);
+    st.auto = true; st.count = 400; GUNS[kind](st, a, b);
     guns[key] = st.geometry();
   }
   return guns[key];
@@ -97,7 +97,7 @@ export const SHOTS = {
   flame: st => st.sheet(petal(-20, 14, 10, 0, 0, 0, 1.9), 0, 3.4, C.red).sheet(petal(-12, 11, 6.4, 0, 0, 0, 1.8), 3.4, 2.6, C.orange).sheet(petal(-5, 9, 3.4, 0, 0, 0, 1.6), 6, 2, C.lemon),
 };
 
-// skrzynka na arenie: pudełko z wstążką i znakiem zapytania z papieru
+// skrzynka na arenie: pudełko z wstążką
 export function crateStack() {
   const st = new Stack(), sq = (r, k = 0) => [[-r, -r + k], [r, -r + k], [r, r - k], [-r, r - k]];
   st.sheet(sq(21), 0, 3, C.ink);

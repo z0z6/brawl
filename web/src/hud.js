@@ -17,6 +17,8 @@ export class Hud {
       return { el: d, name: d.querySelector('span'), badge: d.querySelector('.bd'), fill: d.querySelector('u'), sh: d.querySelector('q'), mag: d.querySelector('s'), pips: [], txt: '', w: -1, q: -1, on: null, cls: '', bcode: '' };
     });
     this.nums = Array.from({ length: 18 }, () => { const d = document.createElement('div'); d.className = 'num'; $('bars').append(d); return { el: d, t: 1 }; });
+    this.pows = Array.from({ length: 7 }, () => { const d = document.createElement('div'); d.className = 'pow'; $('bars').append(d); return { el: d, t: 9 }; });
+    this.bubble = { el: document.createElement('div'), t: 9 }; this.bubble.el.className = 'say'; $('bars').append(this.bubble.el);
     this.last = {}; this.chips = new Map(); this.toastT = 0;
   }
 
@@ -30,6 +32,15 @@ export class Hud {
     n.t = 0; n.x = who.x; n.y = who.y;
     n.el.textContent = Math.round(n.sum); n.el.classList.toggle('mine', mine);
   }
+  // napis wybuchowy w miejscu zdarzenia
+  pow(text, x, y, color, size) {
+    const q = this.pows.reduce((a, b) => (b.t > a.t ? b : a)), n = 11 + text.length, pts = [];
+    for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, k = (i % 2 ? 0.72 : 1) * (0.9 + Math.random() * 0.14); pts.push(`${(100 + Math.cos(a) * 96 * k).toFixed(0)},${(60 + Math.sin(a) * 56 * k).toFixed(0)}`); }
+    Object.assign(q, { t: 0, x: x + Math.random() * 60 - 30, y, size, rot: Math.random() * 24 - 14 });
+    q.el.innerHTML = `<svg viewBox="-6 -6 216 136"><polygon points="${pts.join(' ')}" fill="#120c1c" transform="translate(6 7)"/><polygon points="${pts.join(' ')}" fill="${color}" stroke="#120c1c" stroke-width="6" stroke-linejoin="round"/><polygon points="${pts.join(' ')}" fill="#fff" transform="translate(100 60) scale(.74) translate(-100 -60)"/></svg><b></b>`;
+    q.el.lastChild.textContent = text; q.el.lastChild.style.color = color === '#ffd21f' ? '#ff3b2f' : color; q.el.style.setProperty('--n', Math.max(3.2, text.length));
+  }
+  speak(who, text) { Object.assign(this.bubble, { who, t: 0 }); this.bubble.el.textContent = text; }
   hurt() { const h = $('hurt'); h.getAnimations().forEach(a => a.cancel()); h.animate([{ opacity: 0.75 }, { opacity: 0 }], 260); }
   empty() { this.me?.mag.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 160); }
 
@@ -79,6 +90,13 @@ export class Hud {
       const free = b.rage > 0 || b.boosts.ammo > 0;
       q.pips.forEach((e, k) => { const f = free ? 1 : Math.max(0, Math.min(1, b.ammo - k)); e.style.setProperty('--f', f.toFixed(2)); e.classList.toggle('full', f >= 1); });
     });
+    for (const q of this.pows) {
+      q.t += dt / 0.75; if (q.t >= 1) { q.el.style.opacity = 0; continue; }
+      const [x, y] = v.project(q.x, 120 + q.t * 16, q.y), k = q.size * u * (q.t < 0.14 ? 0.4 + q.t / 0.14 * 0.85 : 1.25 - Math.min(0.25, (q.t - 0.14) * 3));
+      q.el.style.opacity = q.t > 0.85 ? (1 - q.t) / 0.15 : 1; q.el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-50%) rotate(${q.rot.toFixed(0)}deg) scale(${k.toFixed(2)})`;
+    }
+    const sb = this.bubble; sb.t += dt / 1.7;
+    if (sb.t < 1 && sb.who.alive && v.visible(game, sb.who)) { const [x, y] = v.project(sb.who.x, 175 * sb.who.scale, sb.who.y); sb.el.style.opacity = 1; sb.el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-22%,-100%) scale(${Math.min(1, sb.t * 14).toFixed(2)})`; } else sb.el.style.opacity = 0;
     for (const n of this.nums) {
       if (n.t >= 1) { if (n.vis) { n.vis = false; n.el.style.opacity = 0; } continue; }
       n.t += dt / 0.8; n.vis = true;
