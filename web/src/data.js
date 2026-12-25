@@ -194,6 +194,21 @@ export const MODES = {
 };
 export const TEAM_GOAL = 20, TEAM_TIME = 180, WAVES = 10;
 
+// ---------- poziomy trudności ----------
+// Dotyczą przeciwników. Boty w Twojej drużynie grają co najwyżej o stopień słabiej, żeby dało się z nimi wygrać.
+// Liczby są zmierzone: npm run trudnosc pokazuje, jak często wygrywa ten sam średni gracz.
+// hp, dmg: życie i obrażenia; aim: rozrzut strzałów w radianach; rate: jak często strzelają; move: tempo biegu;
+// los: nie strzelają w ściany; lead: jak dobrze celują przed biegnącego (0-1); dodge: szansa na unik; flee: uciekają ranne;
+// wave: dodatkowy mnożnik siły w trybie Fale; pay: mnożnik nagród za mecz.
+export const DIFFS = [
+  { key: 'easy', name: 'Łatwizna', line: 'Boty strzelają rzadko i pudłują', hp: 0.78, dmg: 0.65, aim: 0.65, rate: 0.55, move: 0.74, los: 0, lead: 0, dodge: 0, flee: 0, wave: 1, pay: 0.8 },
+  { key: 'mild', name: 'Ciut trudniej', line: 'Boty już wiedzą, po co im broń', hp: 0.88, dmg: 0.74, aim: 0.46, rate: 0.72, move: 0.79, los: 0, lead: 0, dodge: 0, flee: 0, wave: 0.9, pay: 1 },
+  { key: 'sweat', name: 'Trochę trzeba się napocić', line: 'Boty celują porządnie i robią uniki', hp: 0.95, dmg: 0.82, aim: 0.38, rate: 0.85, move: 0.83, los: 1, lead: 0.15, dodge: 0.1, flee: 0, wave: 0.79, pay: 1.3 },
+  { key: 'hard', name: 'Jest ciężko', line: 'Boty przewidują, gdzie pobiegniesz', hp: 0.98, dmg: 0.89, aim: 0.3, rate: 0.95, move: 0.87, los: 1, lead: 0.3, dodge: 0.25, flee: 1, wave: 0.77, pay: 1.7 },
+];
+// Poziom z zapisu, pliku albo sieci: zła wartość zamienia się w zwykły.
+export const cleanDiff = x => (Number.isInteger(x) && x >= 0 && x < DIFFS.length ? x : 1);
+
 // ---------- skrzynki z nagrodami ----------
 // odds: szansa na rzadkość karty [zwykła, rzadka, epicka, legendarna]; hero: szansa na nową postać
 export const CHESTS = [
@@ -229,6 +244,7 @@ export const ACHIEVEMENTS = [
   { key: 'su150', name: 'Super codzienność', t: 'Użyj supermocy 150 razy', stat: 'supers', goal: 150, chest: 'cut' },
   { key: 'full', name: 'Bez zagnieceń', t: 'Wygraj, mając ponad 90% życia', stat: 'flawless', goal: 1, chest: 'cut' },
   { key: 'close', name: 'Na włosku', t: 'Wygraj, mając mniej niż 10% życia', stat: 'close', goal: 1, chest: 'cut' },
+  { key: 'hard1', name: 'Twardziel', t: 'Wygraj na poziomie „Jest ciężko”', stat: 'hardWins', goal: 1, chest: 'gold' },
   { key: 'pac', name: 'Pacyfista', t: 'Bądź w pierwszej trójce bez pokonania nikogo', stat: 'pacifist', goal: 1, coins: 200 },
   { key: 'wv5', name: 'Pierwszy boss', t: 'Przetrwaj 5 fal', stat: 'bestWave', goal: 5, chest: 'paper' },
   { key: 'wv10', name: 'Falochron', t: 'Przetrwaj wszystkie 10 fal', stat: 'bestWave', goal: 10, chest: 'gold' },

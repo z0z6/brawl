@@ -45,7 +45,7 @@ for (const mode of ['ffa', 'team', 'waves']) {
     s.time += g.time;
   }
   assert.ok(s.lost > 0, mode); if (mode !== 'waves') assert.ok(s.won > 0, mode);
-  assert.ok(s.open <= n * 0.05, `${mode}: ${s.open} meczów bez końca`);
+  assert.ok(s.open === 0, `${mode}: ${s.open} meczów bez końca`);
   console.log(`${mode}: ${n} meczów, wygrane ${s.won}, przegrane ${s.lost}, remisy ${s.draw}, bez końca ${s.open}, średnio ${(s.time / n).toFixed(0)} s`);
 }
 

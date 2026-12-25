@@ -1,7 +1,7 @@
 // Zasady gry. Ten plik nic nie rysuje i niczego nie zapisuje: dla grafiki i dźwięku zostawia
 // zdarzenia w `events`, a cały stan meczu da się zamienić na JSON (serialize/restore).
 // Ten sam kod działa u gospodarza gry sieciowej (pełna symulacja) i u gości (replica = true).
-import { HEROES, HERO, WEAPONS, WEAPON, shotDef, perkValue, BOOSTS, BOOST, WEAPON_LV_BONUS, TRACKS, TEAM_GOAL, TEAM_TIME, WAVES } from './data.js';
+import { HEROES, HERO, WEAPONS, WEAPON, shotDef, perkValue, BOOSTS, BOOST, DIFFS, cleanDiff, WEAPON_LV_BONUS, TRACKS, TEAM_GOAL, TEAM_TIME, WAVES } from './data.js';
 
 export const WORLD = 1800;
 export const BULLET_RANGE = 460;
@@ -10,6 +10,7 @@ export const MAXB = 12; // tyle postaci naraz mieści arena
 export const FFA_SIZE = 7;
 export const BASE_HP = 3600;
 const GOO0 = 1300, GOO_MIN = 260;
+export const OVERTIME = 150; // po tylu sekundach kisiel zalewa resztę areny, żeby żaden mecz nie trwał bez końca
 const TAU = Math.PI * 2, MID = WORLD / 2;
 
 export const MENU = 0, PLAY = 1, WON = 2, LOST = 3, DRAW = 4;
@@ -108,12 +109,13 @@ export class Game {
 
   // opts.mode: 'ffa' | 'team' | 'waves'
   // opts.players: [{ ctrl, name, badge, lvl, team?, build }]; brak listy = jeden lokalny gracz
+  // opts.diff: poziom trudności 0-3 (DIFFS w data.js)
   // opts.botPower: mnożnik siły botów, żeby nadążały za rozwiniętą postacią
   start(opts = {}) {
     const { rnd } = this;
     this.mode = opts.mode || 'ffa';
     const players = opts.players || [{ ctrl: 'local', name: 'Ty', build: opts.build || { hero: 'kogut', weapon: 'tuba' } }];
-    this.solo = players.length < 2; this.botPower = opts.botPower || 1;
+    this.solo = players.length < 2; this.botPower = opts.botPower || 1; this.diff = cleanDiff(opts.diff);
     for (const k of ['walls', 'bushes', 'brawlers', 'bullets', 'cubes', 'crates', 'events', 'spawned']) this[k].length = 0;
     this.time = 0; this.zoneR = GOO0; this.endTimer = 0; this.over = false; this.win = -1;
     this.scores = [0, 0]; this.wave = 0; this.waveLeft = 0; this.waveT = 3; this.crateT = 9;
@@ -197,9 +199,12 @@ export class Game {
     used?.add(h.key);
     // bot bierze ulubioną broń postaci albo coś losowego
     const w = this.rnd() < 0.5 ? h.fav : WEAPONS[Math.floor(this.rnd() * WEAPONS.length)].key;
-    applyBuild(b, { hero: h.key, weapon: w }, power || { hp: this.botPower, dmg: this.botPower });
+    applyBuild(b, { hero: h.key, weapon: w }, (({ hp, dmg }) => ({ hp: hp * this.skill(b).hp, dmg: dmg * this.skill(b).dmg }))(power || { hp: this.botPower, dmg: this.botPower }));
     b.name = h.name;
   }
+
+  // Poziom bota: wybrany dla przeciwników, a dla sojuszników nie niższy niż drugi.
+  skill(b) { return DIFFS[this.mode !== 'ffa' && this.brawlers.some(o => o.human && o.team === b.team) ? Math.max(1, this.diff - 1) : this.diff]; }
 
   aliveCount() { let n = 0; for (const b of this.brawlers) if (b.alive) n++; return n; }
   enemies(b, o) { return o.team !== b.team; }
@@ -238,7 +243,7 @@ export class Game {
     this.checkEnd();
   }
 
-  setZone() { this.zoneR = this.mode === 'ffa' ? Math.max(GOO_MIN, GOO0 - Math.max(0, this.time - 15) * 11) : GOO0 * 2; }
+  setZone() { this.zoneR = this.mode === 'ffa' ? Math.max(Math.max(0, GOO_MIN - Math.max(0, this.time - OVERTIME) * 6), GOO0 - Math.max(0, this.time - 15) * 11) : GOO0 * 2; }
 
   // ładowanie, stany, serie, odrzut
   tick(b, dt) {
@@ -282,7 +287,7 @@ export class Game {
     if (Math.hypot(c.mx, c.my) > 0.01 && !b.dash) {
       this.move(b, c.mx, c.my, dt);
       if (!c.fire) b.angle = Math.atan2(c.my, c.mx);
-    }
+    } else if (!b.dash) b.vx = b.vy = 0;
     if (c.fire) {
       let ang = c.ang, dist = c.dist * b.def.r;
       if (c.auto) { const tg = this.nearestVisible(b); ang = tg ? this.lead(b, tg) : b.angle; dist = tg ? Math.hypot(tg.x - b.x, tg.y - b.y) : b.def.r; }
@@ -292,9 +297,9 @@ export class Game {
   }
 
   // auto-celowanie patrzy prosto w cel; tylko wolne pociski lekko wyprzedzają
-  lead(b, tg) {
+  lead(b, tg, sense = 0) {
     const w = b.def, d = Math.hypot(tg.x - b.x, tg.y - b.y);
-    const k = w.lob || w.v < 700 ? 0.5 * d / w.v : 0;
+    const k = Math.max(sense, w.lob || w.v < 700 ? 0.5 : 0) * d / w.v;
     return Math.atan2(tg.y + (tg.vy || 0) * k - b.y, tg.x + (tg.vx || 0) * k - b.x);
   }
 
@@ -708,7 +713,7 @@ export class Game {
     Object.assign(b, fresh, { team: 1, enemy: true, boss });
     b.scale = boss ? 1.75 : 1; b.radius = 26 * b.scale;
     const p = this.botPower;
-    this.makeBot(b, null, { hp: (boss ? 3.2 + this.humans.length : 0.3 + 0.045 * w) * p, dmg: (boss ? 0.75 : 0.3 + 0.035 * w) * p });
+    this.makeBot(b, null, { hp: (boss ? 3.2 + this.humans.length : 0.3 + 0.045 * w) * p * DIFFS[this.diff].wave, dmg: (boss ? 0.75 : 0.3 + 0.035 * w) * p * DIFFS[this.diff].wave });
     if (boss) { b.name = 'Boss: ' + b.name; b.spd *= 0.85; }
     this.emit('spawn', { x: b.x, y: b.y, who: b });
   }
@@ -830,6 +835,7 @@ export class Game {
   botThink(b, dt) {
     const { rnd } = this, w = b.def, reach = w.r * (w.mine ? 0.8 : 1) * (1 + (b.mods.zasieg || 0) / 100);
     if (b.dash) return;
+    const sk = this.skill(b);
     b.aiTimer -= dt;
     let dx = 0, dy = 0;
     const c = MID, hunt = this.mode !== 'ffa';
@@ -847,8 +853,9 @@ export class Game {
       else if (td < want * 0.43) { dx = -Math.cos(ang); dy = -Math.sin(ang); }
       else { dx = -Math.sin(ang) * b.strafe; dy = Math.cos(ang) * b.strafe; }
       b.angle = ang;
-      const rate = 2.5 * 1.1 / Math.max(0.6, w.rl);
-      if (td < reach * 1.04 && (b.ammo >= 1 || b.rage > 0) && rnd() < dt * rate) this.shoot(b, this.lead(b, target) + (rnd() - 0.5) * 0.3, td);
+      if (sk.flee && b.low && !b.enemy && td < 420) { dx = -Math.cos(ang) - Math.sin(ang) * b.strafe * 0.6; dy = -Math.sin(ang) + Math.cos(ang) * b.strafe * 0.6; }
+      const rate = 2.5 * 1.1 / Math.max(0.6, w.rl) * sk.rate;
+      if (td < reach * 1.04 && (b.ammo >= 1 || b.rage > 0) && (los || !sk.los || w.lob) && rnd() < dt * rate) this.shoot(b, this.lead(b, target, sk.lead) + (rnd() - 0.5) * sk.aim, td);
       if (b.superCharge >= 1 && this.wantsSuper(b, td)) this.useSuper(b, ang);
     } else if (hunt && (target = this.nearestFoe(b)) && (b.enemy || rnd() < 0.985)) {
       [dx, dy] = this.steer(b, target);
@@ -875,8 +882,25 @@ export class Game {
       if (Math.hypot(dx, dy) < 25) { dx = 0; dy = 0; }
       if (dx || dy) b.angle = Math.atan2(dy, dx);
     }
+    if (sk.dodge) {
+      const side = this.threat(b, sk.dodge);
+      if (side) { dx = side[0]; dy = side[1]; }
+    }
     const len = Math.hypot(dx, dy);
-    if (len > 0.001) this.move(b, dx / len * 0.85, dy / len * 0.85, dt); else b.vx = b.vy = 0;
+    if (len > 0.001) this.move(b, dx / len * sk.move, dy / len * sk.move, dt); else b.vx = b.vy = 0;
+  }
+  // Kierunek uniku przed pociskiem, który zaraz trafi. Każdy bot raz na pocisk decyduje, czy go zauważył.
+  threat(b, chance) {
+    for (const bl of this.bullets) {
+      if (!this.enemies(bl.owner, b)) continue;
+      const v = Math.hypot(bl.vx, bl.vy), rx = b.x - bl.x, ry = b.y - bl.y, ahead = (rx * bl.vx + ry * bl.vy) / (v || 1);
+      if (v < 200 || ahead < 0 || ahead > v * 0.45) continue;
+      const off = (rx * bl.vy - ry * bl.vx) / v;
+      if (Math.abs(off) > b.radius + 16 || (bl.id * 7919 + b.id * 104729) % 100 / 100 >= chance) continue;
+      const s = off >= 0 ? 1 : -1;
+      return [bl.vy / v * s, -bl.vx / v * s];
+    }
+    return null;
   }
   nearestFoe(b) {
     let best = null, bd = Infinity;
@@ -903,7 +927,7 @@ export class Game {
   serialize() {
     const bs = this.brawlers.map(b => { const o = { ...b }; delete o.in; return o; });
     return {
-      v: 1, mode: this.mode, solo: this.solo, botPower: this.botPower, time: this.time, over: this.over, win: this.win, scores: this.scores,
+      v: 1, mode: this.mode, solo: this.solo, diff: this.diff, botPower: this.botPower, time: this.time, over: this.over, win: this.win, scores: this.scores,
       wave: this.wave, waveLeft: this.waveLeft, waveT: this.waveT, waveBoss: !!this.waveBoss, crateT: this.crateT, nextId: this.nextId,
       walls: this.walls, bushes: this.bushes, cubes: this.cubes, crates: this.crates, brawlers: bs,
       bullets: this.bullets.map(b => ({ ...b, owner: b.owner.id })), me: this.player.id,
@@ -916,6 +940,7 @@ export class Game {
     this.brawlers = c.brawlers.map(o => Object.assign(new Brawler(o.id, o.x, o.y), o));
     this.bullets = c.bullets.map(b => ({ ...b, owner: this.brawlers[b.owner] }));
     this.player = this.brawlers[s.me]; this.events.length = 0; this.spawned.length = 0; this.fields = new Map(); this.solidGrid = null;
+    this.diff = cleanDiff(s.diff); // zapis sprzed poziomów trudności
     this.endTimer = 0; this.setZone(); this.on = true;
   }
 }

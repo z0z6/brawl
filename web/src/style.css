@@ -32,6 +32,9 @@ h1 i:nth-child(odd){transform:rotate(-4deg)}h1 i:nth-child(even){transform:rotat
 .arrow:active{background:var(--lemon)}
 #modes{display:flex;gap:6px;flex-wrap:wrap}
 #modes button{display:flex;gap:7px;align-items:center;min-height:44px;padding:6px 13px 4px;border-radius:12px 14px 11px 15px;background:#8f0d3a;color:#ffd9e6;font-size:16px}
+.pips{display:inline-flex;gap:2px;align-items:flex-end;flex:none}.pips i{box-sizing:border-box;width:9px;height:9px;border:2px solid var(--ink);border-radius:2px;background:#fff}.pips i:nth-child(2){height:13px}.pips i:nth-child(3){height:17px}.pips i:nth-child(4){height:21px}.pips .on{background:#e4123f}
+#level{display:flex;gap:10px;align-items:center;align-self:flex-start;min-height:44px;padding:6px 14px 4px;font-size:16px;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:8px}
+.levels .opt{min-height:50px;padding:6px 12px}.levels .opt>div{flex:1}.levels .pay{font-size:14px;white-space:nowrap}#loot .lvl{font-size:14px;white-space:nowrap}
 #modes [aria-checked=true]{background:var(--lemon);color:var(--ink);box-shadow:0 4px 0 var(--ink)}
 #top{position:absolute;left:calc(14px + var(--l));right:calc(74px + var(--r));top:calc(12px + var(--t));display:flex;justify-content:space-between;align-items:center;gap:12px}
 #who{display:flex;align-items:center;gap:10px;background:var(--ink);border-radius:14px 12px 15px 13px;padding:4px 14px 4px 5px;text-align:left}
@@ -113,12 +116,13 @@ h2{font:400 clamp(36px,min(9vw,17vh),88px)/1 Bang,Bals,sans-serif;text-shadow:0 
 @media (max-aspect-ratio:115/100){
   #menu .side{left:14px;right:14px;width:auto;top:auto;bottom:calc(84px + var(--b));align-items:center;justify-content:flex-end;gap:12px}
   h1{font-size:min(11.5vw,84px);text-align:center}#menu h1{position:fixed;top:calc(74px + var(--t));left:0;right:0}
-  #pick div{width:min(250px,50vw)}#how{text-align:center}#modes{justify-content:center}#go{justify-content:center}
+  #pick div{width:min(250px,50vw)}#how{text-align:center}#modes{justify-content:center}#go{justify-content:center}#level{align-self:center}
   #nav{gap:4px;padding-left:6px;padding-right:6px}#nav button{font-size:12px}
   .prog{grid-template-columns:auto 1fr}
   #purse{font-size:15px;padding:12px 11px 10px}#who .lv .meter{width:52px}#who{padding-right:9px}
 }
 @media (max-height:480px) and (min-aspect-ratio:115/100){
+  #level{position:fixed;z-index:3;right:calc(18px + var(--r,0px));bottom:calc(70px + var(--b));min-height:42px;font-size:15px}.levels .opt{min-height:44px;padding:3px 12px}.levels .opt+.opt{margin-top:5px!important}
   #menu .side{gap:8px;width:54vw;left:calc(3vw + var(--l));top:calc(58px + var(--t));bottom:calc(62px + var(--b))}h1{font-size:min(5.2vw,11.5vh)}
   #pick{padding:5px 8px}#pick div{width:min(290px,33vw)}#heroName{font-size:18px}#heroLine{font-size:13.5px;white-space:nowrap}.arrow{width:44px;height:44px}
   #modes button{min-height:40px;padding:4px 10px 3px;font-size:14px;gap:5px}#menu .btn{min-height:46px;padding:7px 22px 5px;font-size:20px;box-shadow:0 4px 0 var(--d),0 7px 0 var(--ink)}#menu .btn.alt{font-size:16px;padding:7px 16px 5px}

@@ -34,6 +34,7 @@ function boot() {
   // ---------- konto ----------
   const ui = new UI(view, store, {
     sound: s => { audio.unlock(); audio.play(s); },
+    level: i => { p.diff = i; ui.save(); },
     mode: k => { mode = k; try { disk.setItem('ab-mode', k); } catch { /* nic */ } ui.modes(k); },
     hero: k => pick(k),
     gear: () => { view.showHero(p.hero, p.heroes[p.hero].w); net.session?.update(card()); },
@@ -75,7 +76,7 @@ function boot() {
     tap(); game.replica = game.netHost = false;
     const build = P.buildOf(p);
     store.saveMatch(p, null);
-    game.start({ mode, players: [{ ctrl: 'local', name: p.name, badge: P.badgeCode(p), lvl: P.level(p), build }], botPower: P.botPower(build, p.stats.matches) });
+    game.start({ mode, players: [{ ctrl: 'local', name: p.name, badge: P.badgeCode(p), lvl: P.level(p), build }], botPower: P.botPower(build), diff: p.diff });
     enterArena();
   }
   function resume() {
@@ -99,7 +100,7 @@ function boot() {
     const s = game.state, me = game.player, m = game.mode, st = me.st, multi = inRoom();
     if (!multi) store.saveMatch(p, null);
     const of = m === 'ffa' ? game.brawlers.length : 0;
-    const r = P.reward(p, { hero: me.hero, mode: m, won: s === WON, place: me.place || 1, of, multi, hpLeft: me.alive ? me.hp / me.maxHp : 0, time: game.time, st });
+    const r = P.reward(p, { hero: me.hero, mode: m, won: s === WON, place: me.place || 1, of, multi, hpLeft: me.alive ? me.hp / me.maxHp : 0, time: game.time, st, diff: multi ? net.session.diff : game.diff });
     ui.save(); ui.loot(r);
     $('result').textContent = s === WON ? 'Zwycięstwo!' : s === DRAW ? 'Remis' : m === 'ffa' ? `${me.place}. miejsce` : m === 'waves' ? `Fala ${Math.max(1, game.wave)}` : 'Porażka';
     const beat = `Pokonani: ${st.kills}`;
